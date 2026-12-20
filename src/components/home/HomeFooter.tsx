@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { HOME_NAV_LINKS } from './HomeNavbar';
+import { BrandLogo } from '../BrandLogo';
 
 interface HomeFooterProps {
   onNavigateSection: (sectionId: string) => void;
@@ -11,12 +12,7 @@ export function HomeFooter({ onNavigateSection }: HomeFooterProps) {
       <div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
           <div className="md:col-span-5">
-            <Link
-              to="/"
-              className="inline-block font-serif text-xl font-bold tracking-[-0.02em] text-[#252627]"
-            >
-              CareMesh
-            </Link>
+            <BrandLogo size="sm" />
             <p className="mt-2.5 max-w-xs text-sm leading-relaxed text-[#52504A]">
               Set up when you&apos;re calm. Get help when you&apos;re not.
             </p>

@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Menu, X } from 'lucide-react';
+import { Menu, PhoneCall, X } from 'lucide-react';
 import { getRoleHomePath, type User } from '../../lib/store';
+import { BrandLogo } from '../BrandLogo';
 
 export const HOME_NAV_LINKS = [
   { label: 'How it works', id: 'case-passport' },
   { label: 'Platform', id: 'features' },
-  { label: 'Workspaces', id: 'for-hospitals' },
+  { label: 'Workspaces', id: 'workspaces' },
   { label: 'Governments', id: 'for-governments' },
   { label: 'FAQ', id: 'faq' },
 ] as const;
@@ -23,14 +24,24 @@ export function HomeNavbar({
   onNavigateSection,
 }: HomeNavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const headerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!mobileOpen) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setMobileOpen(false);
     };
+    const handlePointerDown = (e: PointerEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+        setMobileOpen(false);
+      }
+    };
     document.addEventListener('keydown', handleKey);
-    return () => document.removeEventListener('keydown', handleKey);
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => {
+      document.removeEventListener('keydown', handleKey);
+      document.removeEventListener('pointerdown', handlePointerDown);
+    };
   }, [mobileOpen]);
 
   const handleLinkClick = (sectionId: string) => {
@@ -39,15 +50,10 @@ export function HomeNavbar({
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#D2CBBC] bg-[#FAF7F2]/95 backdrop-blur-sm">
+    <header ref={headerRef} className="sticky top-0 z-40 border-b border-[#D2CBBC] bg-[#FAF7F2]/95 backdrop-blur-sm">
       <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
         {/* Zone 1: Clean single-line brand wordmark */}
-        <Link
-          to="/"
-          className="shrink-0 whitespace-nowrap rounded-sm font-serif text-[22px] font-bold tracking-[-0.025em] text-[#252627] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2 focus-visible:ring-offset-[#FAF7F2]"
-        >
-          CareMesh
-        </Link>
+        <BrandLogo />
 
         {/* Zone 2: Clean typographic navigation links */}
         <nav
@@ -79,6 +85,15 @@ export function HomeNavbar({
 
         {/* Zone 3: Primary action */}
         <div className="flex shrink-0 items-center gap-3">
+          <a
+            href="tel:112"
+            title="Emergency dispatch (112)"
+            aria-label="Call emergency dispatch 112"
+            className="hidden h-9 items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-2.5 text-xs font-semibold text-red-800 transition-colors hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 sm:inline-flex"
+          >
+            <PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>112</span>
+          </a>
           {savedUser ? (
             <Link
               to={getRoleHomePath(savedUser.role)}
@@ -156,6 +171,14 @@ export function HomeNavbar({
                 Sign in
               </Link>
             )}
+            <a
+              href="tel:112"
+              onClick={() => setMobileOpen(false)}
+              className="flex min-h-[44px] items-center gap-2 text-[15px] font-semibold text-red-700 hover:text-red-800"
+            >
+              <PhoneCall className="h-4 w-4" aria-hidden="true" />
+              Emergency dispatch (112)
+            </a>
           </div>
         </nav>
       )}

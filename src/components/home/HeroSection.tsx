@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { AlertCircle, ArrowRight } from 'lucide-react';
 import { MOCK_FACILITIES } from '../../lib/mockFacilities';
 import { getRoleHomePath, type User } from '../../lib/store';
 
@@ -38,7 +38,7 @@ export function HeroSection({
           className="pointer-events-none hidden select-none lg:block lg:absolute lg:inset-y-0 lg:right-[-12px] lg:[mask-image:linear-gradient(to_right,transparent_0%,black_30%)]"
         >
           <img
-            src="/assets/aistudio/image_71e2eed8.png"
+            src="/assets/media/image_71e2eed8.png"
             alt=""
             onError={() => setHeroImgFailed(true)}
             className="block h-full w-auto max-w-none object-contain object-right-bottom mix-blend-multiply"
@@ -62,18 +62,18 @@ export function HeroSection({
           <h1
             className="mt-4 font-serif font-semibold tracking-[-0.025em] text-[#252627]"
             style={{
-              fontSize: 'clamp(2.5rem, 4.4vw, 3.85rem)',
-              lineHeight: 1.07,
+              fontSize: 'clamp(2.15rem, 3.8vw, 3.25rem)',
+              lineHeight: 1.08,
             }}
           >
-            Your health is our priority
+            Right care, right away.
           </h1>
 
           <p className="mt-5 max-w-lg text-base leading-relaxed text-[#52504A] sm:text-[1.0625rem]">
-            Connected emergency care — matched to the right staffed hospital, not just the nearest.
+            Save your medical profile once while calm. In an emergency, CareMesh matches you to a verified hospital ready to accept — and dispatches an ambulance with a handoff token.
           </p>
 
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
             {savedUser ? (
               <Link
                 to={getRoleHomePath(savedUser.role)}
@@ -95,13 +95,27 @@ export function HeroSection({
             <button
               type="button"
               onClick={onContinueAsGuest}
-              className="inline-flex min-h-[46px] cursor-pointer items-center justify-center whitespace-nowrap rounded-md bg-red-700 px-6 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 focus-visible:ring-offset-[#F5F1E9]"
+              aria-describedby="guest-sos-note"
+              className="inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md bg-red-700 px-6 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 focus-visible:ring-offset-[#F5F1E9]"
             >
+              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
               Emergency SOS (Guest)
             </button>
           </div>
 
-          <dl className="mt-10 grid grid-cols-3 gap-4 border-t border-[#D2CBBC] pt-6 sm:gap-6">
+          <p id="guest-sos-note" className="mt-3 text-xs text-[#5C5549]">
+            No sign-up required for Guest SOS. Life-threatening emergency? Call{' '}
+            <a href="tel:112" className="font-mono font-semibold text-[#252627] underline underline-offset-2 hover:text-red-700">
+              112
+            </a>{' '}
+            or{' '}
+            <a href="tel:108" className="font-mono font-semibold text-[#252627] underline underline-offset-2 hover:text-red-700">
+              108
+            </a>{' '}
+            immediately.
+          </p>
+
+          <dl className="mt-8 grid grid-cols-3 gap-4 border-t border-[#D2CBBC] pt-5 sm:gap-6">
             {stats.map((st) => (
               <div key={st.label}>
                 <dt className="text-xs font-medium text-[#5C5549]">{st.label}</dt>
@@ -111,6 +125,9 @@ export function HeroSection({
               </div>
             ))}
           </dl>
+          <p className="mt-3 text-[11px] font-medium text-[#6E685C]">
+            Illustrative regional dataset · Bengaluru (preview)
+          </p>
         </div>
       </div>
 
@@ -119,7 +136,7 @@ export function HeroSection({
         <div className="relative mt-2 w-full overflow-hidden lg:hidden">
           <div className="aspect-[16/10] w-full">
             <img
-              src="/assets/aistudio/image_71e2eed8.png"
+              src="/assets/media/image_71e2eed8.png"
               alt="Doctor wearing a stethoscope standing in a bright hospital corridor"
               onError={() => setHeroImgFailed(true)}
               className="h-full w-full object-cover object-[78%_14%] mix-blend-multiply"

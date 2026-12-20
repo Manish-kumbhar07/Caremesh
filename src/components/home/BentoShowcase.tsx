@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
+import calmHeroImg from '../../assets/images/caremesh_calm_hero_1797776145922.jpg';
+import coordCommandImg from '../../assets/images/caremesh_coord_command_1797779751152.jpg';
 
 export function BentoShowcase() {
   const [calmFailed, setCalmFailed] = useState(false);
@@ -27,9 +29,10 @@ export function BentoShowcase() {
             <div className="aspect-[16/9] w-full overflow-hidden bg-[#DDD6C8]">
               {!calmFailed ? (
                 <img
-                  src="/src/assets/images/caremesh_calm_hero_1797776145922.jpg"
+                  src={calmHeroImg}
                   alt="Quiet sunlit clinic reception desk and seating area"
-                  referrerPolicy="no-referrer"
+                  loading="lazy"
+                  decoding="async"
                   onError={() => setCalmFailed(true)}
                   className="h-full w-full object-cover"
                 />
@@ -77,9 +80,10 @@ export function BentoShowcase() {
               <div className="aspect-[16/9] w-full overflow-hidden rounded-sm bg-[#DDD6C8]">
                 {!coordFailed ? (
                   <img
-                    src="/src/assets/images/caremesh_coord_command_1797779751152.jpg"
+                    src={coordCommandImg}
                     alt="Regional coordination desk monitoring hospital capacity"
-                    referrerPolicy="no-referrer"
+                    loading="lazy"
+                    decoding="async"
                     onError={() => setCoordFailed(true)}
                     className="h-full w-full object-cover"
                   />

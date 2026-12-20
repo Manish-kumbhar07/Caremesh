@@ -34,7 +34,7 @@ const ROLE_WORKSPACES = [
 export function ProofSection() {
   return (
     <section
-      id="for-hospitals"
+      id="workspaces"
       className="scroll-mt-16 border-b border-[#D2CBBC] bg-[#F5F1E9] py-16 sm:py-22"
     >
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
