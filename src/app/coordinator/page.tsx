@@ -390,16 +390,16 @@ export default function CoordinatorPage({
   }, [facilities, transfers]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f8fafb] text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#F5F1E9] text-[#252627]">
       <Navbar role="coordinator" />
 
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="font-display text-3xl font-bold tracking-tight text-slate-900">
+            <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-[#252627]">
               {title}
             </h1>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-[#52504A]">
               Regional capacity map, supply redistribution, and CSV export. Sample data.
             </p>
           </div>

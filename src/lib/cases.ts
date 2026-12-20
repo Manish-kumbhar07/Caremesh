@@ -93,6 +93,45 @@ export function readStoredCases(): StoredCaseRecord[] {
   }
 }
 
+export const MOCK_STORED_CASES: StoredCaseRecord[] = [
+  {
+    caseId: 'CASE-1039',
+    hospitalName: 'City Hospital',
+    caseStatus: 'accepted',
+    token: 'HND-4821',
+    ambulanceNumber: 'Ambulance 108',
+    etaMinutes: 8,
+    ambulanceStatus: 'dispatched',
+    updatedAt: 'Today, 09:42 AM',
+  },
+];
+
+export function writeStoredCases(cases: StoredCaseRecord[]): void {
+  try {
+    window.localStorage.setItem(CASES_STORAGE_KEY, JSON.stringify(cases));
+  } catch {
+    // Ignore storage quota or privacy mode errors
+  }
+}
+
+export function upsertStoredCase(record: StoredCaseRecord): StoredCaseRecord[] {
+  const existing = readStoredCases();
+  const idx = existing.findIndex((item) => item.caseId === record.caseId);
+  const next =
+    idx >= 0
+      ? existing.map((item, i) => (i === idx ? { ...item, ...record } : item))
+      : [...existing, record];
+  writeStoredCases(next);
+  return next;
+}
+
+export function seedMockCasesIfEmpty(): StoredCaseRecord[] {
+  const existing = readStoredCases();
+  if (existing.length > 0) return existing;
+  writeStoredCases(MOCK_STORED_CASES);
+  return MOCK_STORED_CASES;
+}
+
 export function findPatientCase(targetCaseId?: string | null): StoredCaseRecord | null {
   const cases = readStoredCases();
   if (cases.length === 0) return null;

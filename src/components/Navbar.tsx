@@ -14,7 +14,7 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { label: 'Home', href: '/patient' },
     { label: 'Nearby', href: '/patient/nearby' },
     { label: 'Emergency SOS', href: '/patient/sos', isEmergency: true },
-    { label: 'AI Health Guide', href: '/patient/guide' },
+    { label: 'Health Guide', href: '/patient/guide' },
     { label: 'Profile', href: '/patient/profile' },
   ],
   hospital: [
@@ -57,18 +57,18 @@ export function Navbar({ role }: NavbarProps) {
   const isActive = (href: string) => pathname === href;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 border-b border-[#D2CBBC] bg-[#FAF7F2]/95 backdrop-blur-sm">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
         <Link
           to="/"
-          className="font-display shrink-0 whitespace-nowrap text-lg font-bold tracking-tight text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 rounded-sm"
+          className="shrink-0 whitespace-nowrap rounded-sm font-serif text-[21px] font-bold tracking-[-0.025em] text-[#252627] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2 focus-visible:ring-offset-[#FAF7F2]"
         >
           CareMesh
         </Link>
 
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-6"
+          className="hidden items-center gap-6 md:flex"
         >
           {standardItems.map((item) => {
             const active = isActive(item.href);
@@ -76,10 +76,10 @@ export function Navbar({ role }: NavbarProps) {
               <Link
                 key={item.href}
                 to={item.href}
-                className={`shrink-0 whitespace-nowrap py-1 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 rounded-sm ${
+                className={`shrink-0 whitespace-nowrap rounded-sm py-1 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2 ${
                   active
-                    ? 'text-emerald-700 underline underline-offset-8 decoration-2 decoration-emerald-600'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'text-[#252627] underline decoration-emerald-700 decoration-2 underline-offset-8'
+                    : 'text-[#52504A] hover:text-[#252627]'
                 }`}
               >
                 {item.label}
@@ -88,14 +88,12 @@ export function Navbar({ role }: NavbarProps) {
           })}
         </nav>
 
-        <div className="hidden md:flex items-center gap-3 shrink-0">
+        <div className="hidden shrink-0 items-center gap-3 md:flex">
           {emergencyItem && (
             <Link
               to={emergencyItem.href}
               aria-current={isActive(emergencyItem.href) ? 'page' : undefined}
-              className={`shrink-0 whitespace-nowrap rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 ${
-                isActive(emergencyItem.href) ? 'ring-2 ring-red-600 ring-offset-2' : ''
-              }`}
+              className="shrink-0 whitespace-nowrap rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 focus-visible:ring-offset-[#FAF7F2]"
             >
               {emergencyItem.label}
             </Link>
@@ -103,9 +101,9 @@ export function Navbar({ role }: NavbarProps) {
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 transition-colors duration-150 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[#CFC7B8] bg-transparent px-3 py-2 text-sm font-medium text-[#3D3C38] transition-colors duration-150 hover:border-[#ABA393] hover:bg-[#EAE5DB] hover:text-[#252627] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2"
           >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
+            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             Log out
           </button>
         </div>
@@ -116,7 +114,7 @@ export function Navbar({ role }: NavbarProps) {
           aria-expanded={menuOpen}
           aria-controls="mobile-nav-menu"
           aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          className="inline-flex md:hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+          className="inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-md text-[#252627] transition-colors duration-150 hover:bg-[#EAE5DB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 md:hidden"
         >
           {menuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
         </button>
@@ -126,9 +124,9 @@ export function Navbar({ role }: NavbarProps) {
         <nav
           id="mobile-nav-menu"
           aria-label="Mobile navigation"
-          className="border-t border-slate-200 bg-white px-4 py-3 md:hidden"
+          className="border-t border-[#D2CBBC] bg-[#FAF7F2] px-4 py-3 md:hidden"
         >
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col divide-y divide-[#E3DDD0]">
             {items.map((item) => {
               const active = isActive(item.href);
               if (item.isEmergency) {
@@ -137,9 +135,7 @@ export function Navbar({ role }: NavbarProps) {
                     key={item.href}
                     to={item.href}
                     aria-current={active ? 'page' : undefined}
-                    className={`my-1 flex min-h-[44px] items-center justify-center rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 ${
-                      active ? 'ring-2 ring-red-600 ring-offset-2' : ''
-                    }`}
+                    className="my-2 flex min-h-[44px] items-center justify-center rounded-md bg-red-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-red-800"
                   >
                     {item.label}
                   </Link>
@@ -150,10 +146,8 @@ export function Navbar({ role }: NavbarProps) {
                   key={item.href}
                   to={item.href}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex min-h-[44px] items-center rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
-                    active
-                      ? 'bg-emerald-50 text-emerald-700'
-                      : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                  className={`flex min-h-[44px] items-center text-sm font-medium transition-colors duration-150 ${
+                    active ? 'font-semibold text-emerald-800' : 'text-[#3D3C38] hover:text-[#252627]'
                   }`}
                 >
                   {item.label}
@@ -163,7 +157,7 @@ export function Navbar({ role }: NavbarProps) {
             <button
               type="button"
               onClick={handleLogout}
-              className="mt-2 flex min-h-[44px] w-full cursor-pointer items-center gap-2 border-t border-slate-100 px-3 pt-3 text-left text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="flex min-h-[44px] w-full cursor-pointer items-center gap-2 text-left text-sm font-medium text-[#52504A] transition-colors hover:text-[#252627]"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
               Log out

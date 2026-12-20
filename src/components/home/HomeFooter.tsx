@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { HeartPulse, PhoneCall } from 'lucide-react';
 import { HOME_NAV_LINKS } from './HomeNavbar';
 
 interface HomeFooterProps {
@@ -14,29 +13,25 @@ export function HomeFooter({ onNavigateSection }: HomeFooterProps) {
           <div className="md:col-span-5">
             <Link
               to="/"
-              className="inline-flex items-center gap-2.5 font-serif text-xl font-bold tracking-[-0.015em] text-[#252627]"
+              className="inline-block font-serif text-xl font-bold tracking-[-0.02em] text-[#252627]"
             >
-              <span className="flex h-7.5 w-7.5 items-center justify-center rounded-md bg-emerald-700 text-white">
-                <HeartPulse className="h-4 w-4" aria-hidden="true" />
-              </span>
               CareMesh
             </Link>
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-[#52504A]">
+            <p className="mt-2.5 max-w-xs text-sm leading-relaxed text-[#52504A]">
               Set up when you&apos;re calm. Get help when you&apos;re not.
             </p>
-            <p className="mt-4 inline-flex flex-wrap items-center gap-2 text-xs font-medium text-[#3D3C38]">
-              <PhoneCall className="h-3.5 w-3.5 text-red-700" aria-hidden="true" />
-              <span>Emergency dispatch (India):</span>
+            <p className="mt-4 text-xs text-[#3D3C38]">
+              Emergency dispatch (India):{' '}
               <a
                 href="tel:112"
-                className="font-mono font-semibold text-[#252627] underline underline-offset-2 hover:text-emerald-700"
+                className="font-mono font-semibold text-[#252627] underline underline-offset-2 hover:text-emerald-800"
               >
                 112
               </a>
-              <span aria-hidden="true">·</span>
+              {' · '}
               <a
                 href="tel:108"
-                className="font-mono font-semibold text-[#252627] underline underline-offset-2 hover:text-emerald-700"
+                className="font-mono font-semibold text-[#252627] underline underline-offset-2 hover:text-emerald-800"
               >
                 108
               </a>
@@ -47,7 +42,7 @@ export function HomeFooter({ onNavigateSection }: HomeFooterProps) {
             <h3 className="text-sm font-semibold text-[#252627]">
               Platform
             </h3>
-            <ul className="mt-3 space-y-2.5 text-sm">
+            <ul className="mt-3 space-y-2 text-sm">
               {HOME_NAV_LINKS.map((link) => (
                 <li key={link.id}>
                   <a
@@ -69,7 +64,7 @@ export function HomeFooter({ onNavigateSection }: HomeFooterProps) {
             <h3 className="text-sm font-semibold text-[#252627]">
               Workspaces &amp; Docs
             </h3>
-            <ul className="mt-3 space-y-2.5 text-sm">
+            <ul className="mt-3 space-y-2 text-sm">
               <li>
                 <Link to="/patient/sos" className="transition-colors hover:text-[#252627]">
                   Emergency SOS

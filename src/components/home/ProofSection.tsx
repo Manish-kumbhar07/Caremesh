@@ -1,28 +1,33 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Building2, Network, UserRound } from 'lucide-react';
-import { Reveal } from './Reveal';
+import { ArrowRight } from 'lucide-react';
 
 const ROLE_WORKSPACES = [
   {
+    index: '01',
     role: 'Patients',
-    summary: 'Save allergies and contacts once, compare staffed beds calmly, or trigger SOS in one tap.',
+    meta: 'Profile · Nearby hospitals · SOS',
+    summary:
+      'Save allergies and contacts once, compare staffed beds calmly, or trigger Emergency SOS in one tap with live ambulance tracking.',
     cta: 'Open patient view',
     href: '/patient',
-    icon: UserRound,
   },
   {
+    index: '02',
     role: 'Hospitals',
-    summary: 'Receive pre-triaged incoming alerts with patient profiles, confirm bed readiness, and issue handoff tokens.',
+    meta: 'Incoming queue · Bed counts · Tokens',
+    summary:
+      'Receive pre-triaged incoming alerts with patient profiles, confirm bed readiness, dispatch ambulances, and issue handoff tokens.',
     cta: 'Open hospital view',
     href: '/hospital',
-    icon: Building2,
   },
   {
+    index: '03',
     role: 'Coordinators',
-    summary: 'Track regional capacity on a live map, approve oxygen and ventilator transfers, and export CSV reports.',
+    meta: 'Regional map · Transfers · CSV export',
+    summary:
+      'Track regional capacity on a live map, approve oxygen and ventilator transfers between facilities, and export structured reports.',
     cta: 'Open coordinator view',
     href: '/coordinator',
-    icon: Network,
   },
 ] as const;
 
@@ -30,52 +35,44 @@ export function ProofSection() {
   return (
     <section
       id="for-hospitals"
-      className="scroll-mt-20 border-t border-[#D2CBBC] bg-[#F5F1E9] py-18 sm:py-24"
+      className="scroll-mt-16 border-b border-[#D2CBBC] bg-[#F5F1E9] py-16 sm:py-22"
     >
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
-        <Reveal>
-          <div className="mx-auto max-w-2xl text-center">
-            <h2 className="font-serif text-3xl font-bold tracking-[-0.02em] text-[#252627] sm:text-4xl">
-              Built for every hand in the emergency chain
-            </h2>
-            <p className="mt-3 text-base text-[#52504A] sm:text-lg">
-              One shared coordination layer linking citizens, hospital desks, and district command teams — and an ambulance is dispatched with a handoff token the moment the hospital accepts.
-            </p>
-          </div>
-        </Reveal>
+        <div className="max-w-2xl">
+          <h2 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-[#252627] sm:text-4xl">
+            Built for every hand in the emergency chain
+          </h2>
+          <p className="mt-3 text-base leading-relaxed text-[#52504A]">
+            One shared coordination layer linking citizens, hospital desks, and district command teams — and an ambulance is dispatched with a handoff token the moment the hospital accepts.
+          </p>
+        </div>
 
-        <Reveal delayMs={100}>
-          <div className="mt-12 grid grid-cols-1 divide-y divide-[#D2CBBC] border-y border-[#D2CBBC] md:grid-cols-3 md:divide-x md:divide-y-0">
-            {ROLE_WORKSPACES.map(({ role, summary, cta, href, icon: Icon }) => (
-              <div
-                key={role}
-                className="group flex flex-col justify-between py-8 md:px-8 md:first:pl-0 md:last:pr-0"
-              >
-                <div>
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-md border border-emerald-200/80 bg-emerald-50 text-emerald-700">
-                      <Icon className="h-4.5 w-4.5" aria-hidden="true" />
-                    </span>
-                    <h3 className="font-serif text-xl font-bold text-[#252627]">{role}</h3>
-                  </div>
-                  <p className="mt-4 text-sm leading-relaxed text-[#52504A]">
-                    {summary}
-                  </p>
-                </div>
-                <Link
-                  to={href}
-                  className="mt-6 inline-flex w-fit items-center gap-1.5 rounded-sm text-sm font-semibold text-emerald-700 transition-colors hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-                >
-                  {cta}
-                  <ArrowRight
-                    className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
-                    aria-hidden="true"
-                  />
-                </Link>
+        <div className="mt-10 grid grid-cols-1 divide-y divide-[#CFC7B8] border-y border-[#CFC7B8] md:grid-cols-3 md:divide-x md:divide-y-0">
+          {ROLE_WORKSPACES.map(({ index, role, meta, summary, cta, href }) => (
+            <div
+              key={role}
+              className="flex flex-col justify-between py-8 md:px-8 md:first:pl-0 md:last:pr-0"
+            >
+              <div>
+                <p className="font-mono text-xs text-[#6E685C]">{index}</p>
+                <h3 className="mt-2 font-serif text-2xl font-semibold text-[#252627]">
+                  {role}
+                </h3>
+                <p className="mt-1 text-xs font-medium text-[#6E685C]">{meta}</p>
+                <p className="mt-4 text-sm leading-relaxed text-[#52504A]">
+                  {summary}
+                </p>
               </div>
-            ))}
-          </div>
-        </Reveal>
+              <Link
+                to={href}
+                className="mt-6 inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-emerald-800 underline decoration-emerald-700/40 underline-offset-4 transition-colors hover:text-emerald-900 hover:decoration-emerald-800"
+              >
+                {cta}
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );

@@ -1,24 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Activity,
-  ArrowRight,
-  Bell,
-  Building2,
-  Check,
-  ClipboardList,
-  ShieldCheck,
-  X,
-} from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { DEMO_HANDOFF_TOKEN, DEMO_SOS_RESPONSE } from '../../lib/mockSos';
-import { Reveal } from './Reveal';
 
 interface PassportStage {
   id: string;
   step: string;
   title: string;
   summary: string;
-  icon: typeof ClipboardList;
 }
 
 const STAGES: PassportStage[] = [
@@ -26,30 +15,29 @@ const STAGES: PassportStage[] = [
     id: 'profile',
     step: '01',
     title: 'Health profile saved calmly',
-    summary: 'Age, blood group, allergies, medications, and emergency contact are encrypted once before an emergency ever occurs.',
-    icon: ClipboardList,
+    summary:
+      'Age, blood group, allergies, medications, and emergency contact are recorded once before an emergency ever occurs.',
   },
   {
     id: 'triage',
     step: '02',
-    title: 'Explainable AI triage',
-    summary: 'Typed or spoken symptoms receive a transparent urgency score and clear clinical reasons — never a hidden diagnosis.',
-    icon: Activity,
+    title: 'Explainable triage summary',
+    summary:
+      'Typed or spoken symptoms receive a transparent urgency level and plain clinical triggers — never a hidden diagnosis.',
   },
   {
     id: 'match',
     step: '03',
     title: 'Right staffed hospital matched',
-    summary: 'CareMesh filters out full or unstaffed facilities automatically and routes directly to a hospital ready to accept.',
-    icon: Building2,
+    summary:
+      'Full or unstaffed facilities are skipped automatically so patients are routed only to a hospital ready to accept.',
   },
   {
     id: 'handoff',
     step: '04',
     title: 'We dispatch and confirm',
     summary:
-      "The hospital accepts. An ambulance is assigned with a handoff token. Your family is notified. You see 'Received ✅'.",
-    icon: Bell,
+      'The hospital accepts. An ambulance is assigned with a handoff token. Your family is notified. You see Received.',
   },
 ];
 
@@ -62,231 +50,181 @@ export function CasePassportSection() {
   return (
     <section
       id="case-passport"
-      className="scroll-mt-20 bg-[#FAF7F2] py-18 sm:py-24"
+      className="scroll-mt-16 border-b border-[#D2CBBC] bg-[#FAF7F2] py-16 sm:py-22"
     >
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
-        <Reveal>
-          <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-            <div className="max-w-2xl">
-              <p className="text-xs font-semibold uppercase tracking-[0.1em] text-emerald-700">
-                End-to-end transparency
-              </p>
-              <h2 className="mt-2.5 font-serif text-3xl font-bold tracking-[-0.02em] text-[#252627] [text-wrap:balance] sm:text-4xl">
-                Every emergency carries a verified Case Passport
-              </h2>
-              <p className="mt-3 text-base leading-relaxed text-[#52504A] sm:text-lg">
-                Follow the exact record sent across patient, triage engine, hospital desk, and family — auditable at every step.
-              </p>
-            </div>
-
-            <Link
-              to="/patient/sos"
-              className="group inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm text-sm font-semibold text-emerald-700 transition-colors hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-            >
-              Try live SOS demo
-              <ArrowRight
-                className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
-                aria-hidden="true"
-              />
-            </Link>
+        <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+          <div className="max-w-2xl">
+            <h2 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-[#252627] sm:text-4xl">
+              How every emergency is recorded and handed off
+            </h2>
+            <p className="mt-3 text-base leading-relaxed text-[#52504A]">
+              One shared case record moves cleanly across patient, triage, hospital desk, ambulance, and family — readable and auditable at every step.
+            </p>
           </div>
-        </Reveal>
 
-        <div className="mt-12 grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-10">
-          {/* Interactive 4-Step Trace Selector */}
-          <Reveal delayMs={80} className="lg:col-span-5">
-            <div className="divide-y divide-[#D2CBBC] border-y border-[#D2CBBC]">
-              {STAGES.map((stage, index) => {
-                const Icon = stage.icon;
-                const isActive = index === activeIndex;
-                const isCompleted = index < activeIndex;
-                return (
-                  <button
-                    key={stage.id}
-                    type="button"
-                    onClick={() => setActiveIndex(index)}
-                    aria-pressed={isActive}
-                    className={`flex w-full cursor-pointer items-start gap-4 border-l-2 px-4 py-5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600 ${
-                      isActive
-                        ? 'border-l-emerald-700 bg-emerald-50/70'
-                        : 'border-l-transparent bg-transparent hover:bg-[#EAE5DB]/50'
+          <Link
+            to="/patient/sos"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-emerald-800 underline decoration-emerald-700/40 underline-offset-4 transition-colors hover:text-emerald-900 hover:decoration-emerald-800"
+          >
+            Open SOS workflow
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
+
+        <div className="mt-12 grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-12">
+          {/* Left: Clean ruled step selector (no thick left accent bar) */}
+          <div className="divide-y divide-[#D2CBBC] border-y border-[#D2CBBC] lg:col-span-5">
+            {STAGES.map((stage, index) => {
+              const isActive = index === activeIndex;
+              return (
+                <button
+                  key={stage.id}
+                  type="button"
+                  onClick={() => setActiveIndex(index)}
+                  aria-pressed={isActive}
+                  className={`flex w-full cursor-pointer items-start gap-4 px-4 py-5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-700 ${
+                    isActive ? 'bg-[#EAE5DB]/80' : 'bg-transparent hover:bg-[#F5F1E9]'
+                  }`}
+                >
+                  <span
+                    className={`mt-0.5 shrink-0 font-mono text-xs font-semibold tabular-nums ${
+                      isActive ? 'text-emerald-800' : 'text-[#6E685C]'
                     }`}
                   >
-                    <span
-                      className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md font-mono text-xs font-semibold tabular-nums transition-colors ${
-                        isActive
-                          ? 'bg-emerald-700 text-white'
-                          : isCompleted
-                            ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
-                            : 'border border-[#D2CBBC] bg-[#F5F1E9] text-[#5C5549]'
+                    {stage.step}
+                  </span>
+
+                  <div className="min-w-0 flex-1">
+                    <h3
+                      className={`text-base font-semibold ${
+                        isActive ? 'text-[#252627]' : 'text-[#3D3C38]'
                       }`}
                     >
-                      {isCompleted ? <Check className="h-4 w-4" aria-hidden="true" /> : stage.step}
-                    </span>
+                      {stage.title}
+                    </h3>
+                    <p className="mt-1 text-sm leading-relaxed text-[#52504A]">
+                      {stage.summary}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
 
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <h3
-                          className={`font-sans text-base font-semibold ${
-                            isActive ? 'text-[#252627]' : 'text-[#3D3C38]'
-                          }`}
-                        >
-                          {stage.title}
-                        </h3>
-                        <Icon
-                          className={`hidden h-4 w-4 shrink-0 sm:inline ${
-                            isActive ? 'text-emerald-700' : 'text-[#8C8373]'
-                          }`}
-                          aria-hidden="true"
-                        />
-                      </div>
-                      <p className="mt-1 text-sm leading-relaxed text-[#52504A]">
-                        {stage.summary}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
+          {/* Right: Flat institutional Case Passport sheet (hairline dividers only, no nested boxes) */}
+          <div className="overflow-hidden rounded-md border border-[#CFC7B8] bg-[#F5F1E9] lg:col-span-7">
+            <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#3A3B3C] bg-[#252627] px-6 py-4 text-[#FAF7F2]">
+              <div>
+                <p className="text-xs text-[#D2CBBC]">Sample Case Passport</p>
+                <p className="mt-0.5 font-mono text-lg font-medium tracking-tight tabular-nums text-[#FAF7F2]">
+                  {DEMO_SOS_RESPONSE.caseId}
+                </p>
+              </div>
+              <p className="text-xs font-medium text-emerald-300">
+                Consent recorded
+              </p>
             </div>
-          </Reveal>
 
-          {/* Live Structured Emergency Case Passport Card */}
-          <Reveal delayMs={160} className="lg:col-span-7">
-            <div className="overflow-hidden rounded-lg border border-[#D2CBBC] bg-[#F5F1E9]">
-              {/* Passport Header */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#3A3B3C] bg-[#252627] px-6 py-4 text-[#FAF7F2]">
-                <div>
-                  <p className="text-xs font-medium text-[#D2CBBC]">
-                    CareMesh Case Passport
-                  </p>
-                  <p className="mt-0.5 font-mono text-lg font-semibold tracking-tight tabular-nums text-[#FAF7F2]">
-                    {DEMO_SOS_RESPONSE.caseId}
-                  </p>
+            <dl className="divide-y divide-[#D2CBBC]">
+              <div
+                className={`px-6 py-4 transition-opacity duration-150 ${
+                  activeIndex >= 0 ? 'opacity-100' : 'opacity-40'
+                }`}
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <dt className="text-sm font-semibold text-[#252627]">
+                    01. Patient snapshot
+                  </dt>
+                  <dd className="text-xs font-medium text-emerald-800">Pre-filled</dd>
                 </div>
-
-                <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
-                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                  <span>Consent verified</span>
-                </div>
+                <dd className="mt-2 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+                  <div>
+                    <span className="block text-xs text-[#6E685C]">Age</span>
+                    <span className="font-medium tabular-nums text-[#252627]">65 years</span>
+                  </div>
+                  <div>
+                    <span className="block text-xs text-[#6E685C]">Blood group</span>
+                    <span className="font-medium text-[#252627]">O+</span>
+                  </div>
+                  <div>
+                    <span className="block text-xs text-[#6E685C]">Allergies</span>
+                    <span className="font-medium text-[#252627]">Penicillin</span>
+                  </div>
+                  <div>
+                    <span className="block text-xs text-[#6E685C]">Family contact</span>
+                    <span className="font-medium text-[#252627]">Saved</span>
+                  </div>
+                </dd>
               </div>
 
-              <div className="divide-y divide-[#D2CBBC]">
-                {/* Step 01 — Profile */}
-                <div
-                  className={`px-6 py-4 transition-opacity duration-200 ${
-                    activeIndex >= 0 ? 'opacity-100' : 'opacity-40'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono text-xs font-semibold text-[#6B6253]">
-                      01. Patient Snapshot
-                    </p>
-                    <span className="text-xs font-semibold text-emerald-700">Pre-filled</span>
-                  </div>
-                  <div className="mt-2.5 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
-                    <div>
-                      <p className="text-xs text-[#6B6253]">Age</p>
-                      <p className="font-semibold tabular-nums text-[#252627]">65 yrs</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-[#6B6253]">Blood group</p>
-                      <p className="font-semibold text-[#252627]">O+</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-[#6B6253]">Allergies</p>
-                      <p className="font-semibold text-[#252627]">Penicillin</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-[#6B6253]">Contact</p>
-                      <p className="font-semibold text-[#252627]">Saved</p>
-                    </div>
-                  </div>
+              <div
+                className={`px-6 py-4 transition-opacity duration-150 ${
+                  activeIndex >= 1 ? 'opacity-100' : 'opacity-40'
+                }`}
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <dt className="text-sm font-semibold text-[#252627]">
+                    02. Triage reasoning
+                  </dt>
+                  <dd className="font-mono text-xs font-semibold tabular-nums text-red-700">
+                    {DEMO_SOS_RESPONSE.triage.level} · {DEMO_SOS_RESPONSE.triage.score}
+                  </dd>
                 </div>
+                <dd className="mt-1.5 text-sm text-[#52504A]">
+                  {DEMO_SOS_RESPONSE.triage.reasons.join(' · ')}
+                </dd>
+              </div>
 
-                {/* Step 02 — Triage */}
-                <div
-                  className={`px-6 py-4 transition-opacity duration-200 ${
-                    activeIndex >= 1 ? 'opacity-100' : 'opacity-35'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono text-xs font-semibold text-[#6B6253]">
-                      02. AI Triage Reasoning
-                    </p>
-                    <span className="font-mono text-xs font-bold tabular-nums text-red-700">
-                      {DEMO_SOS_RESPONSE.triage.level} · {DEMO_SOS_RESPONSE.triage.score}
+              <div
+                className={`px-6 py-4 transition-opacity duration-150 ${
+                  activeIndex >= 2 ? 'opacity-100' : 'opacity-40'
+                }`}
+              >
+                <dt className="text-sm font-semibold text-[#252627]">
+                  03. Hospital routing
+                </dt>
+                <dd className="mt-2 divide-y divide-[#DFD8CA] text-sm">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 py-1.5">
+                    <span className="text-[#3D3C38]">
+                      {metroCare.name} ({metroCare.distanceKm.toFixed(1)} km)
+                    </span>
+                    <span className="text-xs font-medium text-[#7A3535]">
+                      Skipped — {metroCare.skippedReason}
                     </span>
                   </div>
-                  <p className="mt-2 text-sm text-[#3D3C38]">
-                    {DEMO_SOS_RESPONSE.triage.reasons.join(' · ')}
-                  </p>
-                </div>
-
-                {/* Step 03 — Facility Routing Decision */}
-                <div
-                  className={`px-6 py-4 transition-opacity duration-200 ${
-                    activeIndex >= 2 ? 'opacity-100' : 'opacity-35'
-                  }`}
-                >
-                  <p className="font-mono text-xs font-semibold text-[#6B6253]">
-                    03. Routing Decision
-                  </p>
-                  <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="flex items-start gap-2.5 rounded-md border border-[#D2CBBC] bg-[#FAF7F2] px-3.5 py-3">
-                      <X className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
-                      <div className="text-xs">
-                        <p className="font-semibold text-[#252627]">
-                          {metroCare.name} ({metroCare.distanceKm.toFixed(1)} km)
-                        </p>
-                        <p className="mt-0.5 text-[#52504A]">
-                          Skipped — {metroCare.skippedReason}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-2.5 rounded-md border border-emerald-200 bg-emerald-50/80 px-3.5 py-3">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-                      <div className="text-xs">
-                        <p className="font-semibold text-[#252627]">
-                          {cityHospital.name} ({cityHospital.distanceKm.toFixed(1)} km)
-                        </p>
-                        <p className="mt-0.5 tabular-nums text-emerald-800">
-                          {cityHospital.staffedBeds} staffed beds · Score {cityHospital.score}
-                        </p>
-                      </div>
-                    </div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 py-1.5">
+                    <span className="font-medium text-[#252627]">
+                      {cityHospital.name} ({cityHospital.distanceKm.toFixed(1)} km)
+                    </span>
+                    <span className="text-xs font-semibold tabular-nums text-emerald-800">
+                      Matched · {cityHospital.staffedBeds} staffed beds
+                    </span>
                   </div>
-                </div>
+                </dd>
+              </div>
 
-                {/* Step 04 — Confirmed Handoff */}
-                <div
-                  className={`bg-[#FAF7F2] px-6 py-5 transition-opacity duration-200 ${
-                    activeIndex >= 3 ? 'opacity-100' : 'opacity-35'
-                  }`}
-                >
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <p className="font-mono text-xs font-semibold text-emerald-700">
-                        04. Confirmed Handoff &amp; Family Notice
-                      </p>
-                      <p className="mt-1 text-sm text-[#3D3C38]">
-                        Hospital desk confirmed receipt. Family SMS link dispatched automatically.
-                      </p>
-                      <p className="mt-1.5 text-xs font-medium text-emerald-800">
-                        Ambulance 108 · ETA 9 min · Handoff token {DEMO_HANDOFF_TOKEN}
-                      </p>
-                    </div>
-                    <div className="shrink-0 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-2 text-left sm:text-right">
-                      <p className="text-[11px] font-medium text-emerald-800">Desk token</p>
-                      <p className="font-mono text-lg font-bold tracking-wider tabular-nums text-emerald-900">
-                        {DEMO_HANDOFF_TOKEN}
-                      </p>
-                    </div>
+              <div
+                className={`bg-[#FAF7F2] px-6 py-5 transition-opacity duration-150 ${
+                  activeIndex >= 3 ? 'opacity-100' : 'opacity-40'
+                }`}
+              >
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-baseline sm:justify-between">
+                  <div>
+                    <dt className="text-sm font-semibold text-[#252627]">
+                      04. Ambulance dispatch and receipt
+                    </dt>
+                    <dd className="mt-1 text-sm text-[#52504A]">
+                      Ambulance 108 assigned · ETA 9 min · Family SMS sent · Status: Received
+                    </dd>
                   </div>
+                  <dd className="shrink-0 font-mono text-base font-semibold tracking-wider tabular-nums text-[#252627]">
+                    {DEMO_HANDOFF_TOKEN}
+                  </dd>
                 </div>
               </div>
-            </div>
-          </Reveal>
+            </dl>
+          </div>
         </div>
       </div>
     </section>

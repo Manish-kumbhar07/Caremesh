@@ -1,6 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Check, Minus, Plus, X } from 'lucide-react';
+import { Ambulance, Check, Minus, Plus, X } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
+import {
+  AMBULANCE_STATUS_LABELS,
+  seedMockCasesIfEmpty,
+  upsertStoredCase,
+  type AmbulanceStatus,
+  type StoredCaseStatus,
+} from '../../lib/cases';
 import type { TriageLevel } from '../../lib/types';
 
 type HospitalTab = 'incoming' | 'capacity';
@@ -21,6 +28,9 @@ interface IncomingCase {
   etaMinutes: number;
   state: CaseState;
   token?: string;
+  ambulanceNumber?: string;
+  ambulanceStatus?: AmbulanceStatus;
+  caseStatus?: StoredCaseStatus;
 }
 
 interface CounterValue {
@@ -99,6 +109,25 @@ const FACILITY_SEEDS: FacilitySeed[] = [
         location: 'Cubbon Park East Gate, Bengaluru',
         etaMinutes: 11,
         state: 'incoming',
+      },
+      {
+        id: 'CASE-1039',
+        patientName: 'Deepa Krishnan',
+        age: 54,
+        bloodGroup: 'A+',
+        allergies: 'None reported',
+        chronicConditions: ['Hypertension'],
+        triageLevel: 'AMBER',
+        triageScore: 74,
+        reasons: ['Dizziness', 'Elevated blood pressure'],
+        distanceKm: 2.7,
+        location: 'Brigade Road Junction, Bengaluru',
+        etaMinutes: 8,
+        state: 'active',
+        token: 'HND-4821',
+        ambulanceNumber: 'Ambulance 108',
+        ambulanceStatus: 'dispatched',
+        caseStatus: 'accepted',
       },
     ],
     beds: {
@@ -285,6 +314,10 @@ export default function HospitalPage({ initialTab = 'incoming' }: HospitalPagePr
   }, [initialTab]);
 
   useEffect(() => {
+    seedMockCasesIfEmpty();
+  }, []);
+
+  useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(''), 4500);
     return () => window.clearTimeout(timer);
@@ -304,12 +337,60 @@ export default function HospitalPage({ initialTab = 'incoming' }: HospitalPagePr
   };
 
   const handleAcceptCase = (caseId: string) => {
-    const token = generateToken(tokenCounter);
+    const token = generateToken(tokenCounter + 1);
+    const target = cases.find((item) => item.id === caseId);
     setTokenCounter((prev) => prev + 1);
     setCases((prev) =>
       prev.map((item) =>
-        item.id === caseId ? { ...item, state: 'active', token } : item,
+        item.id === caseId
+          ? {
+              ...item,
+              state: 'active',
+              token,
+              ambulanceNumber: item.ambulanceNumber || 'Ambulance 108',
+              ambulanceStatus: 'dispatched',
+              caseStatus: 'accepted',
+            }
+          : item,
       ),
+    );
+    upsertStoredCase({
+      caseId,
+      hospitalName: currentSeed.name,
+      caseStatus: 'accepted',
+      token,
+      ambulanceNumber: target?.ambulanceNumber || 'Ambulance 108',
+      etaMinutes: target?.etaMinutes ?? 9,
+      ambulanceStatus: 'dispatched',
+      updatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    });
+    setToast(`Case ${caseId} accepted · Ambulance 108 dispatched (${token})`);
+  };
+
+  const handleUpdateAmbulanceStatus = (caseId: string, nextStatus: AmbulanceStatus) => {
+    const target = cases.find((item) => item.id === caseId);
+    const nextCaseStatus: StoredCaseStatus = nextStatus === 'arrived' ? 'received' : 'accepted';
+    setCases((prev) =>
+      prev.map((item) =>
+        item.id === caseId
+          ? { ...item, ambulanceStatus: nextStatus, caseStatus: nextCaseStatus }
+          : item,
+      ),
+    );
+    upsertStoredCase({
+      caseId,
+      hospitalName: currentSeed.name,
+      caseStatus: nextCaseStatus,
+      token: target?.token || 'HND-4821',
+      ambulanceNumber: target?.ambulanceNumber || 'Ambulance 108',
+      etaMinutes: target?.etaMinutes ?? 9,
+      ambulanceStatus: nextStatus,
+      updatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    });
+    setToast(
+      nextStatus === 'arrived'
+        ? `Case ${caseId} marked received at hospital`
+        : `Case ${caseId} updated: ${AMBULANCE_STATUS_LABELS[nextStatus]}`,
     );
   };
 
@@ -377,14 +458,14 @@ export default function HospitalPage({ initialTab = 'incoming' }: HospitalPagePr
   const rejectedCases = cases.filter((c) => c.state === 'rejected');
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f8fafb] text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#F5F1E9] text-[#252627]">
       <Navbar role="hospital" />
 
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 rounded-lg border border-[#CFC7B8] bg-[#FAF7F2] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs font-medium text-slate-500">Hospital workspace</p>
-            <h1 className="mt-0.5 font-display text-xl font-bold text-slate-900 sm:text-2xl">
+            <p className="text-xs font-medium text-[#6E685C]">Hospital workspace</p>
+            <h1 className="mt-0.5 font-serif text-xl font-semibold text-[#252627] sm:text-2xl">
               Logged in as {currentSeed.name}
             </h1>
           </div>
@@ -532,45 +613,72 @@ export default function HospitalPage({ initialTab = 'incoming' }: HospitalPagePr
                   Active
                 </h2>
                 <div className="space-y-3">
-                  {activeCases.map((item) => (
-                    <article
-                      key={item.id}
-                      className="rounded-2xl border border-emerald-300 bg-emerald-50/50 p-5"
-                    >
-                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-600 px-2.5 py-0.5 text-xs font-semibold text-white">
-                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                              Accepted
-                            </span>
-                            <span
-                              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${TRIAGE_BADGE_CLASSES[item.triageLevel]}`}
-                            >
-                              {item.triageLevel}
-                            </span>
+                  {activeCases.map((item) => {
+                    const ambStatus: AmbulanceStatus = item.ambulanceStatus ?? 'dispatched';
+                    const isArrived = ambStatus === 'arrived';
+                    return (
+                      <article
+                        key={item.id}
+                        className="rounded-2xl border border-emerald-300 bg-emerald-50/50 p-5"
+                      >
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-600 px-2.5 py-0.5 text-xs font-semibold text-white">
+                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                {isArrived ? 'Received' : 'Accepted'}
+                              </span>
+                              <span
+                                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${TRIAGE_BADGE_CLASSES[item.triageLevel]}`}
+                              >
+                                {item.triageLevel}
+                              </span>
+                              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                                <Ambulance className="h-3 w-3" aria-hidden="true" />
+                                {AMBULANCE_STATUS_LABELS[ambStatus]}
+                              </span>
+                            </div>
+                            <h3 className="mt-2 font-display text-lg font-bold text-slate-900">
+                              {item.patientName}{' '}
+                              <span className="text-sm font-normal text-slate-600 tabular-nums">
+                                · {item.age} yrs · {item.bloodGroup}
+                              </span>
+                            </h3>
+                            <p className="mt-1 text-sm font-medium text-emerald-900 tabular-nums">
+                              {item.ambulanceNumber || 'Ambulance 108'} assigned · ETA {item.etaMinutes} min · Handoff token{' '}
+                              <span className="font-mono font-bold">{item.token}</span>
+                            </p>
                           </div>
-                          <h3 className="mt-2 font-display text-lg font-bold text-slate-900">
-                            {item.patientName}{' '}
-                            <span className="text-sm font-normal text-slate-600 tabular-nums">
-                              · {item.age} yrs · {item.bloodGroup}
-                            </span>
-                          </h3>
-                          <p className="mt-1 text-sm font-medium text-emerald-900 tabular-nums">
-                            Ambulance assigned · ETA {item.etaMinutes} min · Handoff token{' '}
-                            <span className="font-mono font-bold">{item.token}</span>
-                          </p>
+
+                          <div className="shrink-0 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-left sm:text-right">
+                            <p className="text-xs font-medium text-slate-500">Handoff token</p>
+                            <p className="font-mono text-lg font-bold tracking-wider tabular-nums text-emerald-800">
+                              {item.token}
+                            </p>
+                          </div>
                         </div>
 
-                        <div className="shrink-0 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-left sm:text-right">
-                          <p className="text-xs font-medium text-slate-500">Handoff token</p>
-                          <p className="font-mono text-lg font-bold tracking-wider tabular-nums text-emerald-800">
-                            {item.token}
-                          </p>
+                        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-emerald-200/80 pt-3.5">
+                          <button
+                            type="button"
+                            disabled={ambStatus !== 'dispatched'}
+                            onClick={() => handleUpdateAmbulanceStatus(item.id, 'picked_up')}
+                            className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg border border-emerald-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            Mark picked up
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isArrived}
+                            onClick={() => handleUpdateAmbulanceStatus(item.id, 'arrived')}
+                            className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-emerald-300"
+                          >
+                            {isArrived ? 'Arrived at hospital' : 'Mark arrived'}
+                          </button>
                         </div>
-                      </div>
-                    </article>
-                  ))}
+                      </article>
+                    );
+                  })}
                 </div>
               </section>
             )}

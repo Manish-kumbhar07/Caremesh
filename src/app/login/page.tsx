@@ -83,18 +83,18 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f8fafb] text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
+    <div className="flex min-h-screen flex-col bg-[#F5F1E9] text-[#252627]">
+      <header className="border-b border-[#D2CBBC] bg-[#FAF7F2]">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
           <Link
             to="/"
-            className="font-display shrink-0 whitespace-nowrap text-lg font-bold tracking-tight text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 rounded-sm"
+            className="shrink-0 whitespace-nowrap rounded-sm font-serif text-[21px] font-bold tracking-[-0.025em] text-[#252627] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2"
           >
             CareMesh
           </Link>
           <Link
             to="/"
-            className="shrink-0 whitespace-nowrap text-sm font-medium text-slate-600 transition-colors hover:text-slate-900"
+            className="shrink-0 whitespace-nowrap text-sm font-medium text-[#52504A] transition-colors hover:text-[#252627]"
           >
             Back
           </Link>
@@ -102,7 +102,7 @@ export default function LoginPage() {
       </header>
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 py-10 sm:px-6 lg:px-8">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
+        <div className="rounded-lg border border-[#CFC7B8] bg-[#FAF7F2] p-6 sm:p-8">
           <div className="flex items-center justify-between gap-4">
             <p className="text-xs font-medium text-slate-500">
               Step {step} of 3

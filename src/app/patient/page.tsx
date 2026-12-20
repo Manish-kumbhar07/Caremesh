@@ -1,17 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import {
-  AlertTriangle,
-  Ambulance,
-  ArrowRight,
-  CheckCircle2,
-  Clock,
-  MapPin,
-  MessageSquareHeart,
-  Siren,
-} from 'lucide-react';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import {
   AMBULANCE_STATUS_LABELS,
+  MOCK_STORED_CASES,
   findPatientCase,
   type StoredCaseRecord,
 } from '../../lib/cases';
@@ -65,7 +57,6 @@ export default function PatientDashboardPage() {
     setMatchedCase(findPatientCase(storedLast?.caseId));
   }, []);
 
-  // Edge case: no signed-in or guest user found -> redirect to homepage
   if (!activeUser) {
     return <Navigate to="/" replace />;
   }
@@ -75,23 +66,27 @@ export default function PatientDashboardPage() {
   const completenessPercent = calculateProfileCompleteness(profile);
   const isProfileComplete = completenessPercent === 100;
 
-  const isReceived = matchedCase?.caseStatus === 'received';
-  const ambulanceNumber = matchedCase?.ambulanceNumber;
-  const etaMinutes = matchedCase?.etaMinutes;
-  const ambulanceStatusLabel = matchedCase?.ambulanceStatus
-    ? AMBULANCE_STATUS_LABELS[matchedCase.ambulanceStatus]
+  const fallbackCase = MOCK_STORED_CASES[0];
+  const isShowingSample = !lastCase && !matchedCase;
+  const effectiveCase = matchedCase ?? fallbackCase;
+
+  const isReceived = effectiveCase.caseStatus === 'received';
+  const ambulanceNumber = effectiveCase.ambulanceNumber;
+  const etaMinutes = effectiveCase.etaMinutes;
+  const ambulanceStatusLabel = effectiveCase.ambulanceStatus
+    ? AMBULANCE_STATUS_LABELS[effectiveCase.ambulanceStatus]
     : null;
   const hasAmbulanceInfo = Boolean(ambulanceNumber && typeof etaMinutes === 'number' && ambulanceStatusLabel);
 
   return (
-    <div className="mx-auto w-full max-w-[1000px] space-y-8">
-      {/* 1. Header & Guest Banner */}
+    <div className="mx-auto w-full max-w-[1000px] space-y-10">
+      {/* Header & Guest Notice */}
       <div className="space-y-4">
         <div>
-          <h1 className="font-serif text-3xl font-bold tracking-[-0.02em] text-slate-900 sm:text-4xl">
+          <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-[#252627] sm:text-4xl">
             Hello, {displayName}
           </h1>
-          <p className="mt-1.5 text-sm text-slate-600 sm:text-base">
+          <p className="mt-1.5 text-sm text-[#52504A] sm:text-base">
             Stay ready. We&apos;ll be here when you need us.
           </p>
         </div>
@@ -99,20 +94,14 @@ export default function PatientDashboardPage() {
         {isGuest && (
           <div
             role="status"
-            className="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-3 rounded-md border border-amber-300 bg-amber-50 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
           >
-            <div className="flex items-start gap-2.5 sm:items-center">
-              <AlertTriangle
-                className="mt-0.5 h-4.5 w-4.5 shrink-0 text-amber-700 sm:mt-0"
-                aria-hidden="true"
-              />
-              <p className="text-sm font-medium text-amber-950">
-                You&apos;re in guest mode. Create an account to save your health profile.
-              </p>
-            </div>
+            <p className="text-sm font-medium text-amber-950">
+              You&apos;re in guest mode. Create an account to save your health profile.
+            </p>
             <Link
               to="/join/patient"
-              className="inline-flex min-h-[40px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-amber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 focus-visible:ring-offset-2 focus-visible:ring-offset-amber-50"
+              className="inline-flex min-h-[38px] shrink-0 items-center justify-center whitespace-nowrap rounded-md bg-amber-800 px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-amber-900"
             >
               Create account
             </Link>
@@ -120,13 +109,13 @@ export default function PatientDashboardPage() {
         )}
       </div>
 
-      {/* 2. Profile Completeness Card */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-7">
+      {/* Health Profile Completeness */}
+      <section className="rounded-md border border-[#CFC7B8] bg-[#FAF7F2] p-6 sm:p-7">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-xl flex-1">
-            <h2 className="text-lg font-bold text-slate-900 sm:text-xl">
+            <h2 className="font-serif text-xl font-semibold text-[#252627] sm:text-2xl">
               Your health profile is{' '}
-              <span className="tabular-nums text-emerald-700">{completenessPercent}%</span>{' '}
+              <span className="tabular-nums text-emerald-800">{completenessPercent}%</span>{' '}
               complete
             </h2>
 
@@ -136,26 +125,23 @@ export default function PatientDashboardPage() {
               aria-valuemin={0}
               aria-valuemax={100}
               aria-label="Health profile completeness"
-              className="mt-3.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100"
+              className="mt-3.5 h-2 w-full overflow-hidden rounded-full bg-[#E3DDD0]"
             >
               <div
-                className="h-full rounded-full bg-emerald-600 transition-[width] duration-500 ease-out"
+                className="h-full rounded-full bg-emerald-700 transition-[width] duration-300 ease-out"
                 style={{ width: `${completenessPercent}%` }}
               />
             </div>
 
             {isProfileComplete ? (
-              <p className="mt-3 flex items-start gap-2 text-sm font-medium text-emerald-800">
-                <CheckCircle2
-                  className="mt-0.5 h-4.5 w-4.5 shrink-0 text-emerald-600"
-                  aria-hidden="true"
-                />
+              <p className="mt-3 flex items-center gap-2 text-sm font-medium text-emerald-800">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
                 <span>
                   Profile complete — we&apos;ll send this automatically in an emergency.
                 </span>
               </p>
             ) : (
-              <p className="mt-2.5 text-xs text-slate-600 sm:text-sm">
+              <p className="mt-2.5 text-xs text-[#52504A] sm:text-sm">
                 Complete all 8 details (age, blood group, allergies, medications, chronic conditions, emergency contact, and consent) so hospitals can prepare before you arrive.
               </p>
             )}
@@ -164,7 +150,7 @@ export default function PatientDashboardPage() {
           {!isProfileComplete && (
             <Link
               to="/patient/profile"
-              className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800"
             >
               Complete profile
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -173,139 +159,109 @@ export default function PatientDashboardPage() {
         </div>
       </section>
 
-      {/* 3. Quick Action Grid (Emergency SOS prominently emphasized) */}
+      {/* Primary Actions — clean hairline grid without boxed icon squares */}
       <section aria-label="Quick actions" className="grid grid-cols-1 gap-5 md:grid-cols-3">
-        {/* Nearby hospitals */}
         <Link
           to="/patient/nearby"
-          className="group flex h-full flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-emerald-500 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
+          className="flex h-full flex-col justify-between rounded-md border border-[#CFC7B8] bg-[#FAF7F2] p-6 transition-colors duration-150 hover:border-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
         >
           <div>
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-              <MapPin className="h-5.5 w-5.5" aria-hidden="true" />
-            </span>
-            <h3 className="mt-5 text-lg font-bold text-slate-900">
+            <p className="font-mono text-xs text-[#6E685C]">01</p>
+            <h3 className="mt-2 font-serif text-xl font-semibold text-[#252627]">
               Nearby hospitals
             </h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-              Beds, blood, oxygen, supplies
+            <p className="mt-1.5 text-sm leading-relaxed text-[#52504A]">
+              Beds, blood, oxygen, and critical supplies.
             </p>
           </div>
-          <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700">
+          <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800">
             Browse facilities
-            <ArrowRight
-              className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
-              aria-hidden="true"
-            />
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </span>
         </Link>
 
-        {/* Emergency SOS — visually most prominent */}
         <Link
           to="/patient/sos"
-          className="group flex h-full flex-col justify-between rounded-2xl border-2 border-red-600 bg-red-50/60 p-6 shadow-sm transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-red-700 hover:bg-red-50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
+          className="flex h-full flex-col justify-between rounded-md border border-red-700 bg-[#FFF8F6] p-6 transition-colors duration-150 hover:border-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
         >
           <div>
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-600 text-white shadow-xs">
-              <Siren className="h-5.5 w-5.5" aria-hidden="true" />
-            </span>
-            <h3 className="mt-5 text-lg font-bold text-red-900">
+            <p className="font-mono text-xs font-medium text-red-700">02 · Urgent</p>
+            <h3 className="mt-2 font-serif text-xl font-semibold text-red-900">
               Emergency SOS
             </h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-red-800/90">
-              One tap. Profile + location sent.
+            <p className="mt-1.5 text-sm leading-relaxed text-red-900/85">
+              One tap. Profile and location sent ahead.
             </p>
-            <p className="mt-1 text-xs font-medium text-red-700/85">
+            <p className="mt-1 text-xs text-red-800">
               Includes ambulance dispatch + family notification
             </p>
           </div>
-          <span className="mt-6 inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors group-hover:bg-red-700">
+          <span className="mt-6 inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-md bg-red-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-800">
             Trigger SOS
-            <ArrowRight
-              className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
-              aria-hidden="true"
-            />
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </span>
         </Link>
 
-        {/* AI Health Guide */}
         <Link
           to="/patient/guide"
-          className="group flex h-full flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-emerald-500 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
+          className="flex h-full flex-col justify-between rounded-md border border-[#CFC7B8] bg-[#FAF7F2] p-6 transition-colors duration-150 hover:border-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
         >
           <div>
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-              <MessageSquareHeart className="h-5.5 w-5.5" aria-hidden="true" />
-            </span>
-            <h3 className="mt-5 text-lg font-bold text-slate-900">
-              AI Health Guide
+            <p className="font-mono text-xs text-[#6E685C]">03</p>
+            <h3 className="mt-2 font-serif text-xl font-semibold text-[#252627]">
+              Health Guide
             </h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-              Ask about symptoms
+            <p className="mt-1.5 text-sm leading-relaxed text-[#52504A]">
+              Ask about mild symptoms for calm next steps.
             </p>
           </div>
-          <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700">
+          <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800">
             Open guide
-            <ArrowRight
-              className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
-              aria-hidden="true"
-            />
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </span>
         </Link>
       </section>
 
-      {/* 4. Recent Activity */}
-      <section aria-label="Recent activity">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+      {/* Recent Activity — flat unboxed hairline row */}
+      <section aria-label="Recent activity" className="border-t border-[#CFC7B8] pt-6">
+        <h2 className="text-sm font-semibold text-[#52504A]">
           Recent activity
         </h2>
-        <div className="mt-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-xs">
-          {lastCase || matchedCase ? (
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
-                  {hasAmbulanceInfo ? (
-                    <Ambulance className="h-4.5 w-4.5 text-emerald-700" aria-hidden="true" />
-                  ) : (
-                    <Clock className="h-4.5 w-4.5" aria-hidden="true" />
-                  )}
-                </span>
-                <div className="space-y-1">
-                  <p className="text-sm font-medium text-slate-800">
-                    Last SOS:{' '}
-                    <span className="font-semibold text-slate-900">
-                      {lastCase?.hospital || matchedCase?.hospitalName || 'Matched hospital'}
-                    </span>{' '}
-                    — {lastCase?.status || (isReceived ? 'Received' : 'Accepted')} —{' '}
-                    <span className="text-slate-600">{lastCase?.time || 'Recently'}</span>
-                  </p>
-                  {hasAmbulanceInfo && (
-                    <p className="text-xs font-medium text-emerald-800 tabular-nums">
-                      Ambulance: {ambulanceNumber} · ETA {etaMinutes} min · {ambulanceStatusLabel}
-                    </p>
-                  )}
-                </div>
-              </div>
+        <div className="mt-3 flex flex-col gap-3 rounded-md border border-[#CFC7B8] bg-[#FAF7F2] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <p className="text-sm text-[#3D3C38]">
+              Last SOS:{' '}
+              <span className="font-semibold text-[#252627]">
+                {lastCase?.hospital || effectiveCase.hospitalName || 'Matched hospital'}
+              </span>{' '}
+              — {lastCase?.status || (isReceived ? 'Received' : 'Accepted')} —{' '}
+              <span className="tabular-nums text-[#52504A]">
+                {lastCase?.time || effectiveCase.updatedAt || 'Recently'}
+              </span>
+            </p>
+            {hasAmbulanceInfo && (
+              <p className="text-xs font-medium tabular-nums text-emerald-800">
+                Ambulance: {ambulanceNumber} · ETA {etaMinutes} min · {ambulanceStatusLabel}
+                {isShowingSample ? ' · Sample data' : ''}
+              </p>
+            )}
+          </div>
 
-              {isReceived && (
-                <span className="inline-flex w-fit shrink-0 items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-                  Received
-                </span>
-              )}
-            </div>
-          ) : (
-            <p className="text-sm text-slate-500">No recent activity.</p>
+          {isReceived && (
+            <span className="inline-flex w-fit shrink-0 items-center gap-1.5 text-xs font-semibold text-emerald-800">
+              <CheckCircle2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+              Received
+            </span>
           )}
         </div>
       </section>
 
-      {/* 5. Bottom Help Link */}
-      <p className="pt-2 text-center text-sm text-slate-500">
+      {/* Help Link */}
+      <p className="text-center text-sm text-[#52504A]">
         Need help?{' '}
         <Link
           to="/#faq"
-          className="font-medium text-emerald-700 underline decoration-emerald-300 underline-offset-4 transition-colors hover:text-emerald-800 hover:decoration-emerald-700"
+          className="font-medium text-emerald-800 underline decoration-emerald-700/40 underline-offset-4 transition-colors hover:text-emerald-900 hover:decoration-emerald-800"
         >
           Read the FAQ
         </Link>
