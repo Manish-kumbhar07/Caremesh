@@ -1,0 +1,153 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Source Serif 4", Georgia, Cambria, serif;
+  --font-display: "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@keyframes cmFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cmFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cmWordRise {
+  from {
+    opacity: 0;
+    transform: translateY(115%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cmInkReveal {
+  from {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+    opacity: 0.15;
+  }
+  to {
+    -webkit-mask-position: 0% 0;
+    mask-position: 0% 0;
+    opacity: 1;
+  }
+}
+
+@keyframes cmSoftBreath {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.84;
+  }
+}
+
+.cm-hero-reveal {
+  animation: cmFadeUp 1350ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cm-word-line {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+}
+
+.cm-word {
+  display: inline-block;
+  white-space: pre;
+  animation: cmWordRise 1150ms cubic-bezier(0.2, 0.78, 0.18, 1) both;
+}
+
+.cm-hero-ink {
+  -webkit-mask-image: linear-gradient(to right, #000 42%, transparent 62%);
+  mask-image: linear-gradient(to right, #000 42%, transparent 62%);
+  -webkit-mask-size: 260% 100%;
+  mask-size: 260% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 0% 0;
+  mask-position: 0% 0;
+  animation:
+    cmInkReveal 2200ms cubic-bezier(0.35, 0.05, 0.2, 1) 180ms both,
+    cmSoftBreath 8s ease-in-out 2400ms infinite;
+}
+
+.cm-hero-image-reveal {
+  animation:
+    cmFadeIn 1700ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both,
+    cmSoftBreath 8s ease-in-out 1940ms infinite;
+}
+
+.cm-delay-1 {
+  animation-delay: 140ms;
+}
+
+.cm-delay-2 {
+  animation-delay: 280ms;
+}
+
+.cm-delay-3 {
+  animation-delay: 420ms;
+}
+
+@layer base {
+  html {
+    background-color: #f5f1e9;
+    color: #252627;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: #f5f1e9;
+    color: #252627;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+    .cm-hero-reveal,
+    .cm-hero-image-reveal,
+    .cm-hero-ink,
+    .cm-word {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+      -webkit-mask-image: none !important;
+      mask-image: none !important;
+    }
+  }
+}

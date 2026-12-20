@@ -1,0 +1,6 @@
+{
+  "name": "CareMesh",
+  "description": "Emergency healthcare coordination platform connecting patients, hospitals, and coordinators.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
