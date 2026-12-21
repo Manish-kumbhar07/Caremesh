@@ -42,6 +42,20 @@ export function matchFacilities(
     }
 
     // Hard eligibility checks
+    if (!f.accessible) {
+      skipped.push({
+        facilityId: f.facilityId,
+        name: f.name,
+        distanceKm: f.distanceKm,
+        staffedBeds: f.beds.staffed,
+        score: 0,
+        reasons: [],
+        skipped: true,
+        skippedReason: f.accessNote || 'Inaccessible (road blocked)',
+      });
+      continue;
+    }
+
     if (!f.acceptingPatients || f.beds.staffed <= 0) {
       skipped.push({
         facilityId: f.facilityId,
@@ -134,6 +148,20 @@ export function matchFacilities(
         reasons.push(`${f.supplies.ventilators} ventilators ready`);
       }
     }
+    if (parsed.needsInsulin && f.supplies.insulin <= 0) {
+      skipped.push({
+        facilityId: f.facilityId,
+        name: f.name,
+        distanceKm: f.distanceKm,
+        staffedBeds: f.beds.staffed,
+        score: 0,
+        reasons: [],
+        skipped: true,
+        skippedReason: '0 insulin vials in stock',
+      });
+      continue;
+    }
+
     if (parsed.needsBlood && options?.bloodGroup) {
       const key = options.bloodGroup as keyof FacilityRecord['blood'];
       const units = f.blood[key] ?? f.blood['O-'] ?? 0;

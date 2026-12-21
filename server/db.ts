@@ -19,13 +19,28 @@ const DB_PATH = process.env.DATABASE_PATH
   ? path.resolve(process.env.DATABASE_PATH)
   : path.resolve(process.cwd(), 'data', 'caremesh.db');
 
-const SUPPLY_META: Record<SupplyKey, { name: string; label: string; defaultThreshold: number }> = {
-  oxygenCylinders: { name: 'Oxygen cylinders', label: 'oxygen', defaultThreshold: 25 },
-  ventilators: { name: 'Ventilators', label: 'ventilators', defaultThreshold: 10 },
-  ppeKits: { name: 'PPE kits', label: 'PPE kits', defaultThreshold: 180 },
+const SUPPLY_META: Record<
+  SupplyKey,
+  { name: string; label: string; category: 'equipment' | 'medicine'; defaultThreshold: number }
+> = {
+  oxygenCylinders: { name: 'Oxygen cylinders', label: 'oxygen', category: 'equipment', defaultThreshold: 25 },
+  ventilators: { name: 'Ventilators', label: 'ventilators', category: 'equipment', defaultThreshold: 10 },
+  ppeKits: { name: 'PPE kits', label: 'PPE kits', category: 'equipment', defaultThreshold: 180 },
+  insulin: { name: 'Insulin vials', label: 'insulin vials', category: 'medicine', defaultThreshold: 30 },
+  antibiotics: { name: 'Antibiotic courses', label: 'antibiotics', category: 'medicine', defaultThreshold: 50 },
+  ivFluids: { name: 'IV / ORS fluids', label: 'IV/ORS fluids', category: 'medicine', defaultThreshold: 80 },
 };
 
-export { SUPPLY_META };
+const ALL_SUPPLY_KEYS: SupplyKey[] = [
+  'oxygenCylinders',
+  'ventilators',
+  'ppeKits',
+  'insulin',
+  'antibiotics',
+  'ivFluids',
+];
+
+export { SUPPLY_META, ALL_SUPPLY_KEYS };
 
 export function minutesAgoIso(minutes: number): string {
   return new Date(Date.now() - minutes * 60_000).toISOString();
@@ -64,9 +79,28 @@ export function getDb(): DatabaseSync {
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec('PRAGMA foreign_keys = ON;');
   initSchema(db);
+  migrateSchema(db);
   seedDatabase(db);
+  seedMissingMedicines(db);
   dbInstance = db;
   return db;
+}
+
+function hasColumn(db: DatabaseSync, table: string, column: string): boolean {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+  return cols.some((c) => c.name === column);
+}
+
+function migrateSchema(db: DatabaseSync): void {
+  if (!hasColumn(db, 'facilities', 'accessible')) {
+    db.exec(`ALTER TABLE facilities ADD COLUMN accessible INTEGER NOT NULL DEFAULT 1;`);
+  }
+  if (!hasColumn(db, 'facilities', 'access_note')) {
+    db.exec(`ALTER TABLE facilities ADD COLUMN access_note TEXT NOT NULL DEFAULT '';`);
+  }
+  if (!hasColumn(db, 'cases', 'isolated')) {
+    db.exec(`ALTER TABLE cases ADD COLUMN isolated INTEGER NOT NULL DEFAULT 0;`);
+  }
 }
 
 function initSchema(db: DatabaseSync): void {
@@ -221,7 +255,20 @@ interface SeedFacility {
   supplies: Record<SupplyKey, { stock: number; threshold: number }>;
   updatedMinutesAgo: number;
   acceptingPatients: boolean;
+  accessible?: boolean;
+  accessNote?: string;
 }
+
+const DEFAULT_MEDICINE_SEED: Record<string, Record<'insulin' | 'antibiotics' | 'ivFluids', { stock: number; threshold: number }>> = {
+  'fac-001': { insulin: { stock: 42, threshold: 30 }, antibiotics: { stock: 120, threshold: 60 }, ivFluids: { stock: 210, threshold: 100 } },
+  'fac-002': { insulin: { stock: 12, threshold: 30 }, antibiotics: { stock: 28, threshold: 60 }, ivFluids: { stock: 65, threshold: 120 } },
+  'fac-003': { insulin: { stock: 95, threshold: 35 }, antibiotics: { stock: 240, threshold: 80 }, ivFluids: { stock: 420, threshold: 120 } },
+  'fac-004': { insulin: { stock: 18, threshold: 30 }, antibiotics: { stock: 44, threshold: 50 }, ivFluids: { stock: 92, threshold: 80 } },
+  'fac-005': { insulin: { stock: 54, threshold: 25 }, antibiotics: { stock: 135, threshold: 50 }, ivFluids: { stock: 195, threshold: 80 } },
+  'fac-006': { insulin: { stock: 0, threshold: 25 }, antibiotics: { stock: 14, threshold: 60 }, ivFluids: { stock: 24, threshold: 100 } },
+  'fac-007': { insulin: { stock: 68, threshold: 30 }, antibiotics: { stock: 180, threshold: 60 }, ivFluids: { stock: 310, threshold: 100 } },
+  'fac-008': { insulin: { stock: 88, threshold: 35 }, antibiotics: { stock: 210, threshold: 70 }, ivFluids: { stock: 360, threshold: 120 } },
+};
 
 const SEED_FACILITIES: SeedFacility[] = [
   {
@@ -238,9 +285,11 @@ const SEED_FACILITIES: SeedFacility[] = [
       oxygenCylinders: { stock: 64, threshold: 25 },
       ventilators: { stock: 19, threshold: 10 },
       ppeKits: { stock: 420, threshold: 180 },
+      ...DEFAULT_MEDICINE_SEED['fac-001'],
     },
     updatedMinutesAgo: 4,
     acceptingPatients: true,
+    accessible: true,
   },
   {
     id: 'fac-002',
@@ -256,9 +305,11 @@ const SEED_FACILITIES: SeedFacility[] = [
       oxygenCylinders: { stock: 28, threshold: 25 },
       ventilators: { stock: 7, threshold: 10 },
       ppeKits: { stock: 140, threshold: 200 },
+      ...DEFAULT_MEDICINE_SEED['fac-002'],
     },
     updatedMinutesAgo: 12,
     acceptingPatients: false,
+    accessible: true,
   },
   {
     id: 'fac-003',
@@ -274,9 +325,11 @@ const SEED_FACILITIES: SeedFacility[] = [
       oxygenCylinders: { stock: 112, threshold: 30 },
       ventilators: { stock: 34, threshold: 12 },
       ppeKits: { stock: 860, threshold: 220 },
+      ...DEFAULT_MEDICINE_SEED['fac-003'],
     },
     updatedMinutesAgo: 2,
     acceptingPatients: true,
+    accessible: true,
   },
   {
     id: 'fac-004',
@@ -292,9 +345,11 @@ const SEED_FACILITIES: SeedFacility[] = [
       oxygenCylinders: { stock: 16, threshold: 25 },
       ventilators: { stock: 5, threshold: 10 },
       ppeKits: { stock: 145, threshold: 160 },
+      ...DEFAULT_MEDICINE_SEED['fac-004'],
     },
     updatedMinutesAgo: 19,
     acceptingPatients: true,
+    accessible: true,
   },
   {
     id: 'fac-005',
@@ -310,9 +365,11 @@ const SEED_FACILITIES: SeedFacility[] = [
       oxygenCylinders: { stock: 45, threshold: 20 },
       ventilators: { stock: 16, threshold: 8 },
       ppeKits: { stock: 310, threshold: 150 },
+      ...DEFAULT_MEDICINE_SEED['fac-005'],
     },
     updatedMinutesAgo: 7,
     acceptingPatients: true,
+    accessible: true,
   },
   {
     id: 'fac-006',
@@ -328,9 +385,12 @@ const SEED_FACILITIES: SeedFacility[] = [
       oxygenCylinders: { stock: 0, threshold: 25 },
       ventilators: { stock: 3, threshold: 10 },
       ppeKits: { stock: 95, threshold: 180 },
+      ...DEFAULT_MEDICINE_SEED['fac-006'],
     },
     updatedMinutesAgo: 26,
     acceptingPatients: false,
+    accessible: false,
+    accessNote: 'Approach road flooded — ambulance access blocked',
   },
   {
     id: 'fac-007',
@@ -346,9 +406,11 @@ const SEED_FACILITIES: SeedFacility[] = [
       oxygenCylinders: { stock: 78, threshold: 25 },
       ventilators: { stock: 24, threshold: 10 },
       ppeKits: { stock: 540, threshold: 180 },
+      ...DEFAULT_MEDICINE_SEED['fac-007'],
     },
     updatedMinutesAgo: 5,
     acceptingPatients: true,
+    accessible: true,
   },
   {
     id: 'fac-008',
@@ -364,9 +426,11 @@ const SEED_FACILITIES: SeedFacility[] = [
       oxygenCylinders: { stock: 95, threshold: 30 },
       ventilators: { stock: 30, threshold: 12 },
       ppeKits: { stock: 720, threshold: 200 },
+      ...DEFAULT_MEDICINE_SEED['fac-008'],
     },
     updatedMinutesAgo: 9,
     acceptingPatients: true,
+    accessible: true,
   },
 ];
 
@@ -375,8 +439,8 @@ function seedDatabase(db: DatabaseSync): void {
   if (countRow.count > 0) return;
 
   const insertFacility = db.prepare(`
-    INSERT INTO facilities (id, name, address, phone, lat, lng, capabilities_json, blood_json, accepting_patients, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO facilities (id, name, address, phone, lat, lng, capabilities_json, blood_json, accepting_patients, accessible, access_note, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const insertBeds = db.prepare(`
     INSERT INTO beds (facility_id, total, occupied, staffed, updated_at)
@@ -401,10 +465,12 @@ function seedDatabase(db: DatabaseSync): void {
         JSON.stringify(f.capabilities),
         JSON.stringify(f.blood),
         f.acceptingPatients ? 1 : 0,
+        f.accessible === false ? 0 : 1,
+        f.accessNote ?? '',
         updatedAt,
       );
       insertBeds.run(f.id, f.beds.total, f.beds.occupied, f.beds.staffed, updatedAt);
-      for (const key of ['oxygenCylinders', 'ventilators', 'ppeKits'] as SupplyKey[]) {
+      for (const key of ALL_SUPPLY_KEYS) {
         const meta = SUPPLY_META[key];
         const s = f.supplies[key];
         insertSupply.run(`${f.id}-${key}`, f.id, key, meta.name, s.stock, s.threshold, updatedAt);
@@ -699,6 +765,41 @@ function seedDatabase(db: DatabaseSync): void {
   }
 }
 
+function seedMissingMedicines(db: DatabaseSync): void {
+  const insertSupply = db.prepare(`
+    INSERT OR IGNORE INTO supplies (id, facility_id, key, name, stock, threshold, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
+  const now = new Date().toISOString();
+  for (const [facId, meds] of Object.entries(DEFAULT_MEDICINE_SEED)) {
+    for (const key of ['insulin', 'antibiotics', 'ivFluids'] as const) {
+      const meta = SUPPLY_META[key];
+      const s = meds[key];
+      insertSupply.run(`${facId}-${key}`, facId, key, meta.name, s.stock, s.threshold, now);
+    }
+  }
+  // Ensure existing DB marks fac-006 access note if empty so cut-off demo is visible
+  db.prepare(`
+    UPDATE facilities SET accessible = 0, access_note = 'Approach road flooded — ambulance access blocked'
+    WHERE id = 'fac-006' AND access_note = '' AND accepting_patients = 0
+  `).run();
+
+  // Seed one doctor callback if empty so Hospital Callbacks tab has live data
+  const cbCount = (db.prepare(`SELECT COUNT(*) AS c FROM doctor_callbacks`).get() as { c: number }).c;
+  if (cbCount === 0) {
+    db.prepare(`
+      INSERT INTO doctor_callbacks (id, name, phone, issue, status, created_at)
+      VALUES (?, ?, ?, ?, 'PENDING', ?)
+    `).run(
+      'cb-seed-1',
+      'Lakshmi Narayan',
+      '9845123456',
+      'Cut off by flooding in Jayanagar East — diabetic mother running low on insulin vials.',
+      minutesAgoIso(14),
+    );
+  }
+}
+
 export function listFacilities(refLat = DEFAULT_REF_LAT, refLng = DEFAULT_REF_LNG): FacilityRecord[] {
   const db = getDb();
   const rows = db.prepare(`
@@ -716,6 +817,8 @@ export function listFacilities(refLat = DEFAULT_REF_LAT, refLng = DEFAULT_REF_LN
     capabilities_json: string;
     blood_json: string;
     accepting_patients: number;
+    accessible: number;
+    access_note: string;
     updated_at: string;
     total: number;
     occupied: number;
@@ -735,12 +838,15 @@ export function listFacilities(refLat = DEFAULT_REF_LAT, refLng = DEFAULT_REF_LN
 
   const suppliesByFacility = new Map<string, SupplyInventoryItem[]>();
   for (const s of supplyRows) {
+    const meta = SUPPLY_META[s.key];
+    if (!meta) continue;
     const list = suppliesByFacility.get(s.facility_id) ?? [];
     list.push({
       id: s.id,
       facilityId: s.facility_id,
       key: s.key,
       name: s.name,
+      category: meta.category,
       stock: s.stock,
       threshold: s.threshold,
       updatedAt: s.updated_at,
@@ -754,6 +860,9 @@ export function listFacilities(refLat = DEFAULT_REF_LAT, refLng = DEFAULT_REF_LN
       oxygenCylinders: 0,
       ventilators: 0,
       ppeKits: 0,
+      insulin: 0,
+      antibiotics: 0,
+      ivFluids: 0,
     };
     let latestIso = r.updated_at;
     if (Date.parse(r.beds_updated_at) > Date.parse(latestIso)) latestIso = r.beds_updated_at;
@@ -782,6 +891,8 @@ export function listFacilities(refLat = DEFAULT_REF_LAT, refLng = DEFAULT_REF_LN
       updatedAt: latestIso,
       updatedMinutesAgo: calcMinutesAgo(latestIso),
       acceptingPatients: r.accepting_patients === 1,
+      accessible: r.accessible !== 0,
+      accessNote: String(r.access_note ?? ''),
     };
   }).sort((a, b) => a.distanceKm - b.distanceKm);
 }
@@ -858,6 +969,7 @@ function mapCaseRow(row: Record<string, unknown>): CaseRecord {
     matches: JSON.parse(String(row.matches_json)) as FacilityMatch[],
     selectedFacilityId: row.selected_facility_id ? String(row.selected_facility_id) : null,
     status: row.status as CaseRecord['status'],
+    isolated: Number(row.isolated ?? 0) === 1,
     rejectedFacilityIds: JSON.parse(String(row.rejected_facility_ids_json ?? '[]')) as string[],
     handoff: getHandoffByCaseId(caseId),
     createdAt: String(row.created_at),
@@ -888,7 +1000,14 @@ export function listCases(filters?: { facilityId?: string; status?: string; phon
     params.push(filters.phone);
   }
   const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
-  const rows = db.prepare(`SELECT * FROM cases ${where} ORDER BY created_at DESC`).all(...params) as Array<Record<string, unknown>>;
+  // Crisis-first priority ordering: RED -> AMBER -> GREEN, highest triage score, then longest waiting first
+  const rows = db.prepare(`
+    SELECT * FROM cases ${where}
+    ORDER BY
+      CASE triage_level WHEN 'RED' THEN 0 WHEN 'AMBER' THEN 1 ELSE 2 END ASC,
+      triage_score DESC,
+      created_at ASC
+  `).all(...params) as Array<Record<string, unknown>>;
   return rows.map(mapCaseRow);
 }
 

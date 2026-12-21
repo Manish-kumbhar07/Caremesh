@@ -358,6 +358,52 @@ export default function GuidePage() {
           </form>
         )}
       </section>
+
+      {/* Always-available offline emergency stabilization reference */}
+      <section
+        aria-label="Offline emergency first-aid reference"
+        className="rounded-2xl border border-[#CFC7B8] bg-[#FAF7F2] p-5 sm:p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-lg font-semibold text-slate-900">
+              Offline first-aid guide
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-600">
+              Works with zero internet if roads or ambulances are cut off.
+            </p>
+          </div>
+          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+            Cached locally
+          </span>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {[
+            {
+              title: 'Unresponsive & not breathing',
+              steps: 'Lay flat on a firm surface. Push hard and fast in the center of the chest (100–120/min, ~5 cm deep). Switch rescuers every 2 minutes.',
+            },
+            {
+              title: 'Severe bleeding',
+              steps: 'Press firmly with clean cloth directly on the wound. Do not remove soaked cloth — layer more on top. Keep injured limb raised if no fracture.',
+            },
+            {
+              title: 'Burns',
+              steps: 'Cool under clean running water for 15–20 minutes. Do not apply ice, butter, or toothpaste. Cover loosely with clean dry cloth.',
+            },
+            {
+              title: 'Choking (conscious adult)',
+              steps: 'Give 5 firm back blows between shoulder blades, then 5 upward abdominal thrusts just above the navel. Repeat until airway clears.',
+            },
+          ].map((card) => (
+            <div key={card.title} className="rounded-xl border border-slate-200 bg-white p-4">
+              <h3 className="text-sm font-bold text-slate-900">{card.title}</h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-700">{card.steps}</p>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

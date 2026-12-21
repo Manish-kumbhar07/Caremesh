@@ -25,11 +25,12 @@ function formatFreshness(minutesAgo: number): string {
   return minutesAgo === 0 ? 'updated just now' : `updated ${minutesAgo} min ago`;
 }
 
-function buildPinIcon(L: typeof LeafletNS, staffedBeds: number): LeafletNS.DivIcon {
-  const pinColor = getPinColor(staffedBeds);
+function buildPinIcon(L: typeof LeafletNS, staffedBeds: number, accessible = true): LeafletNS.DivIcon {
+  const pinColor = accessible ? getPinColor(staffedBeds) : '#475569';
+  const border = accessible ? '3px solid #ffffff' : '3px dashed #dc2626';
   return L.divIcon({
     className: '',
-    html: `<div style="width:18px;height:18px;border-radius:9999px;background:${pinColor};border:3px solid #ffffff;box-shadow:0 2px 6px rgba(15,23,42,0.35);"></div>`,
+    html: `<div style="width:18px;height:18px;border-radius:9999px;background:${pinColor};border:${border};box-shadow:0 2px 6px rgba(15,23,42,0.35);"></div>`,
     iconSize: [18, 18],
     iconAnchor: [9, 9],
     popupAnchor: [0, -10],
@@ -49,14 +50,15 @@ function buildPopupElement(facility: Facility): HTMLElement {
   statusRow.style.marginBottom = '6px';
 
   const pill = document.createElement('span');
-  pill.textContent = facility.acceptingPatients ? 'Accepting' : 'Not accepting';
+  const isBlocked = facility.accessible === false;
+  pill.textContent = isBlocked ? 'Road blocked' : facility.acceptingPatients ? 'Accepting' : 'Not accepting';
   pill.style.fontSize = '11px';
   pill.style.fontWeight = '600';
   pill.style.padding = '2px 8px';
   pill.style.borderRadius = '9999px';
-  pill.style.backgroundColor = facility.acceptingPatients ? '#ecfdf5' : '#fef2f2';
-  pill.style.color = facility.acceptingPatients ? '#065f46' : '#991b1b';
-  pill.style.border = `1px solid ${facility.acceptingPatients ? '#a7f3d0' : '#fecaca'}`;
+  pill.style.backgroundColor = !isBlocked && facility.acceptingPatients ? '#ecfdf5' : '#fef2f2';
+  pill.style.color = !isBlocked && facility.acceptingPatients ? '#065f46' : '#991b1b';
+  pill.style.border = `1px solid ${!isBlocked && facility.acceptingPatients ? '#a7f3d0' : '#fecaca'}`;
   statusRow.appendChild(pill);
 
   const freshness = document.createElement('span');
@@ -93,7 +95,7 @@ function buildPopupElement(facility: Facility): HTMLElement {
   root.appendChild(blood);
 
   const supplies = document.createElement('div');
-  supplies.textContent = `Oxygen: ${facility.supplies.oxygenCylinders} · Ventilators: ${facility.supplies.ventilators} · PPE: ${facility.supplies.ppeKits}`;
+  supplies.textContent = `O₂: ${facility.supplies.oxygenCylinders} · Vents: ${facility.supplies.ventilators} · Insulin: ${facility.supplies.insulin ?? 0} · Abx: ${facility.supplies.antibiotics ?? 0}`;
   supplies.style.fontSize = '11px';
   supplies.style.color = '#334155';
   root.appendChild(supplies);
@@ -211,11 +213,11 @@ export default function CoordinatorPage({
     facilities.forEach((facility) => {
       const existingMarker = markersRef.current[facility.facilityId];
       if (existingMarker) {
-        existingMarker.setIcon(buildPinIcon(L, facility.beds.staffed));
+        existingMarker.setIcon(buildPinIcon(L, facility.beds.staffed, facility.accessible !== false));
         existingMarker.setPopupContent(buildPopupElement(facility));
       } else {
         const marker = L.marker([facility.lat, facility.lng], {
-          icon: buildPinIcon(L, facility.beds.staffed),
+          icon: buildPinIcon(L, facility.beds.staffed, facility.accessible !== false),
         })
           .addTo(map)
           .bindPopup(buildPopupElement(facility));
@@ -262,6 +264,20 @@ export default function CoordinatorPage({
       setTransfers(result.transfers);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Failed to approve transfer.');
+    }
+  };
+
+  const handleToggleAccess = async (facility: Facility) => {
+    const nextAccessible = facility.accessible === false;
+    try {
+      const updated = await api.updateFacilityAccess(
+        facility.facilityId,
+        nextAccessible,
+        nextAccessible ? '' : 'Road cut off / flooded — flagged by coordinator',
+      );
+      setFacilities((prev) => prev.map((f) => (f.facilityId === updated.facilityId ? updated : f)));
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Failed to update road accessibility.');
     }
   };
 
@@ -474,9 +490,38 @@ export default function CoordinatorPage({
                       <p>
                         Blood: A+ {facility.blood['A+']} · O+ {facility.blood['O+']} · O- {facility.blood['O-']}
                       </p>
-                      <p className="text-slate-500">
-                        {formatFreshness(facility.updatedMinutesAgo)}
+                      <p>
+                        Insulin: <strong className="text-slate-900">{facility.supplies.insulin ?? 0}</strong> · Abx:{' '}
+                        <strong className="text-slate-900">{facility.supplies.antibiotics ?? 0}</strong> · IV:{' '}
+                        <strong className="text-slate-900">{facility.supplies.ivFluids ?? 0}</strong>
                       </p>
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="text-slate-500">
+                          {formatFreshness(facility.updatedMinutesAgo)}
+                        </span>
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleToggleAccess(facility);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              void handleToggleAccess(facility);
+                            }
+                          }}
+                          className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                            facility.accessible === false
+                              ? 'border-red-300 bg-red-50 text-red-800 hover:bg-red-100'
+                              : 'border-slate-300 bg-white text-slate-600 hover:border-amber-400 hover:text-amber-800'
+                          }`}
+                        >
+                          {facility.accessible === false ? 'Road blocked (restore)' : 'Mark road blocked'}
+                        </span>
+                      </div>
                     </div>
                   </button>
                 );
@@ -515,6 +560,11 @@ export default function CoordinatorPage({
                     <span className="text-xs font-medium text-slate-500 tabular-nums">
                       Transfer {transfer.transferAmount} {transfer.supplyLabel}
                     </span>
+                    {transfer.category === 'medicine' && (
+                      <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-bold uppercase text-blue-800">
+                        Medicine
+                      </span>
+                    )}
                   </div>
 
                   <p className="mt-1.5 text-sm text-slate-800">

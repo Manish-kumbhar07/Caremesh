@@ -72,6 +72,16 @@ export default function SosPage() {
 
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState('');
+  const [isolatedAlert, setIsolatedAlert] = useState(false);
+  const [queuedCount, setQueuedCount] = useState<number>(() => {
+    try {
+      const raw = window.localStorage.getItem('caremesh_sos_outbox');
+      const parsed = raw ? (JSON.parse(raw) as unknown[]) : [];
+      return Array.isArray(parsed) ? parsed.length : 0;
+    } catch {
+      return 0;
+    }
+  });
   const [response, setResponse] = useState<SosResponse | null>(null);
   const [caseStatus, setCaseStatus] = useState<CaseStatus | null>(null);
   const [selectedFacility, setSelectedFacility] = useState<FacilityMatch | null>(null);
@@ -308,6 +318,7 @@ export default function SosPage() {
         patientName: senderName,
         patientPhone: user && !user.isGuest ? user.phone : '',
       });
+      setIsolatedAlert(Boolean(result.isolated));
       setResponse({
         caseId: result.caseId,
         triage: result.triage,
@@ -331,10 +342,53 @@ export default function SosPage() {
         resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 60);
     } catch {
-      setError("Couldn't reach the server. Try again.");
+      // Queue SOS locally when network/backend is unreachable so it isn't lost in a crisis
+      try {
+        const raw = window.localStorage.getItem('caremesh_sos_outbox');
+        const queue = raw ? (JSON.parse(raw) as Array<Record<string, unknown>>) : [];
+        queue.push({
+          text: details.trim(),
+          location: effectiveLocation,
+          channel: inputTab === 'speak' ? 'voice' : 'app',
+          patientName: senderName,
+          patientPhone: user && !user.isGuest ? user.phone : '',
+          queuedAt: new Date().toISOString(),
+        });
+        window.localStorage.setItem('caremesh_sos_outbox', JSON.stringify(queue));
+        setQueuedCount(queue.length);
+      } catch {
+        // Ignore storage errors
+      }
+      setError("Offline — SOS saved locally in outbox. Tap Retry when signal returns, or use SMS.");
       setCaseStatus(null);
     } finally {
       setIsSending(false);
+    }
+  };
+
+  const handleFlushOutbox = async () => {
+    try {
+      const raw = window.localStorage.getItem('caremesh_sos_outbox');
+      const queue = raw ? (JSON.parse(raw) as Array<{ text: string; location: string; channel?: 'app' | 'sms' | 'voice'; patientName?: string; patientPhone?: string }>) : [];
+      if (queue.length === 0) return;
+      const item = queue[0];
+      const result = await api.createSos({
+        text: item.text,
+        profile,
+        location: item.location,
+        channel: item.channel ?? 'app',
+        patientName: item.patientName,
+        patientPhone: item.patientPhone,
+      });
+      const rest = queue.slice(1);
+      window.localStorage.setItem('caremesh_sos_outbox', JSON.stringify(rest));
+      setQueuedCount(rest.length);
+      setIsolatedAlert(Boolean(result.isolated));
+      setResponse({ caseId: result.caseId, triage: result.triage, matches: result.matches });
+      setCaseStatus('MATCHED');
+      setError('');
+    } catch {
+      setError('Still offline — SOS remains safely queued locally.');
     }
   };
 
@@ -609,6 +663,19 @@ export default function SosPage() {
             </p>
           )}
 
+          {queuedCount > 0 && (
+            <div className="mt-4 flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between">
+              <span><strong>{queuedCount}</strong> SOS alert(s) queued offline — ready to sync.</span>
+              <button
+                type="button"
+                onClick={() => void handleFlushOutbox()}
+                className="cursor-pointer rounded-lg bg-amber-800 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-900"
+              >
+                Sync now
+              </button>
+            </div>
+          )}
+
           {error && (
             <div
               role="alert"
@@ -630,6 +697,26 @@ export default function SosPage() {
       {response && caseStatus && (
         <div ref={resultsRef} className="space-y-6">
           <TriageBadge triage={response.triage} />
+
+          {isolatedAlert && (
+            <section className="rounded-2xl border border-red-300 bg-red-50 p-5 text-sm text-red-950">
+              <p className="font-bold">Isolated / Road-Blocked Protocol Active</p>
+              <p className="mt-1 leading-relaxed">
+                If ambulances cannot reach you, move to safe elevated ground, apply direct pressure to any bleeding, keep conscious patients sipping clean water, and open the{' '}
+                <Link to="/patient/guide" className="font-semibold underline">
+                  offline first-aid guide
+                </Link>{' '}
+                or request a doctor callback.
+              </p>
+            </section>
+          )}
+
+          <p className="text-xs text-slate-600">
+            Share live tracking link with family:{' '}
+            <Link to={`/track/${response.caseId}`} className="font-mono font-semibold text-emerald-800 underline">
+              /track/{response.caseId}
+            </Link>
+          </p>
 
           {hasEmergencyContact && (
             <section

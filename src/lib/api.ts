@@ -3,13 +3,30 @@ import type { Facility } from './mockFacilities';
 import type { HealthProfile, User, UserRole } from './store';
 import type { CaseStatus, FacilityMatch, Triage, TriageLevel } from './types';
 
-export type SupplyKey = 'oxygenCylinders' | 'ventilators' | 'ppeKits';
+export type SupplyKey =
+  | 'oxygenCylinders'
+  | 'ventilators'
+  | 'ppeKits'
+  | 'insulin'
+  | 'antibiotics'
+  | 'ivFluids';
+export type CallbackStatus = 'PENDING' | 'ASSIGNED' | 'COMPLETED';
+
+export interface ApiCallback {
+  id: string;
+  name: string;
+  phone: string;
+  issue: string;
+  status: CallbackStatus;
+  createdAt: string;
+}
 
 export interface ApiSupplyItem {
   id: string;
   facilityId: string;
   key: SupplyKey;
   name: string;
+  category?: 'equipment' | 'medicine';
   stock: number;
   threshold: number;
   updatedAt: string;
@@ -50,6 +67,7 @@ export interface ApiCase {
   matches: FacilityMatch[];
   selectedFacilityId: string | null;
   status: CaseStatus | 'REJECTED';
+  isolated?: boolean;
   rejectedFacilityIds: string[];
   handoff: ApiHandoff | null;
   createdAt: string;
@@ -68,6 +86,7 @@ export interface ApiSupplyTransfer {
   toFacilityId: string;
   toName: string;
   transferAmount: number;
+  category?: 'equipment' | 'medicine';
   reason: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
   approved: boolean;
@@ -148,6 +167,21 @@ export const api = {
     return res.facility;
   },
 
+  async updateFacilityAccess(
+    facilityId: string,
+    accessible: boolean,
+    accessNote?: string,
+  ): Promise<ApiFacility> {
+    const res = await apiJson<{ facility: ApiFacility }>(
+      `/api/facilities/${encodeURIComponent(facilityId)}/access`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ accessible, accessNote }),
+      },
+    );
+    return res.facility;
+  },
+
   // SOS & Cases
   async createSos(payload: {
     text: string;
@@ -156,7 +190,7 @@ export const api = {
     channel?: 'app' | 'sms' | 'voice';
     patientName?: string;
     patientPhone?: string;
-  }): Promise<{ caseId: string; triage: Triage; matches: FacilityMatch[]; case: ApiCase }> {
+  }): Promise<{ caseId: string; triage: Triage; matches: FacilityMatch[]; isolated?: boolean; case: ApiCase }> {
     return apiJson('/api/sos', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -306,6 +340,19 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+  },
+
+  async getCallbacks(): Promise<ApiCallback[]> {
+    const res = await apiJson<{ callbacks: ApiCallback[] }>('/api/callbacks');
+    return res.callbacks;
+  },
+
+  async updateCallbackStatus(id: string, status: CallbackStatus): Promise<ApiCallback> {
+    const res = await apiJson<{ callback: ApiCallback }>(`/api/callbacks/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+    return res.callback;
   },
 
   // Auth & Profile

@@ -13,7 +13,7 @@ import {
 import { MOCK_FACILITIES, type Facility } from '../../../lib/mockFacilities';
 import { api } from '../../../lib/api';
 
-type FilterKey = 'staffed' | 'oxygen' | 'cardiac' | 'trauma';
+type FilterKey = 'staffed' | 'oxygen' | 'medicines' | 'cardiac' | 'trauma';
 
 interface FilterOption {
   key: FilterKey;
@@ -23,6 +23,7 @@ interface FilterOption {
 const FILTER_OPTIONS: FilterOption[] = [
   { key: 'staffed', label: 'Has staffed beds' },
   { key: 'oxygen', label: 'Has oxygen' },
+  { key: 'medicines', label: 'Has medicines' },
   { key: 'cardiac', label: 'Cardiac capable' },
   { key: 'trauma', label: 'Trauma capable' },
 ];
@@ -35,6 +36,8 @@ function matchesFilter(facility: Facility, key: FilterKey): boolean {
       return facility.beds.staffed > 0;
     case 'oxygen':
       return facility.supplies.oxygenCylinders > 0;
+    case 'medicines':
+      return (facility.supplies.insulin ?? 0) > 0 && (facility.supplies.antibiotics ?? 0) > 0;
     case 'cardiac':
       return facility.capabilities.some((cap) => cap.toLowerCase().includes('cardiac'));
     case 'trauma':
@@ -215,6 +218,11 @@ export default function NearbyPage() {
                         <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 tabular-nums">
                           updated {facility.updatedMinutesAgo} min ago
                         </span>
+                        {facility.accessible === false && (
+                          <span className="inline-flex items-center rounded-full border border-red-300 bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-900">
+                            Road blocked
+                          </span>
+                        )}
                       </div>
 
                       <h2 className="mt-2.5 font-display text-xl font-bold tracking-tight text-slate-900">
@@ -383,10 +391,28 @@ export default function NearbyPage() {
                               {facility.supplies.ventilators}
                             </dd>
                           </div>
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-center justify-between border-b border-slate-200/70 pb-1.5">
                             <dt className="text-slate-600">PPE kits</dt>
                             <dd className="font-semibold tabular-nums text-slate-900">
                               {facility.supplies.ppeKits}
+                            </dd>
+                          </div>
+                          <div className="flex items-center justify-between border-b border-slate-200/70 pb-1.5">
+                            <dt className="text-slate-600">Insulin vials</dt>
+                            <dd className="font-semibold tabular-nums text-slate-900">
+                              {facility.supplies.insulin ?? 0}
+                            </dd>
+                          </div>
+                          <div className="flex items-center justify-between border-b border-slate-200/70 pb-1.5">
+                            <dt className="text-slate-600">Antibiotics</dt>
+                            <dd className="font-semibold tabular-nums text-slate-900">
+                              {facility.supplies.antibiotics ?? 0}
+                            </dd>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <dt className="text-slate-600">IV / ORS fluids</dt>
+                            <dd className="font-semibold tabular-nums text-slate-900">
+                              {facility.supplies.ivFluids ?? 0}
                             </dd>
                           </div>
                         </dl>

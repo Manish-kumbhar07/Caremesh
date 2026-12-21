@@ -2,8 +2,15 @@ export type TriageLevel = 'RED' | 'AMBER' | 'GREEN';
 export type CaseChannel = 'app' | 'sms' | 'voice';
 export type CaseStatus = 'REQUESTED' | 'MATCHED' | 'ACCEPTED' | 'RECEIVED' | 'REJECTED';
 export type AmbulanceStatus = 'dispatched' | 'picked_up' | 'arrived';
-export type SupplyKey = 'oxygenCylinders' | 'ventilators' | 'ppeKits';
+export type SupplyKey =
+  | 'oxygenCylinders'
+  | 'ventilators'
+  | 'ppeKits'
+  | 'insulin'
+  | 'antibiotics'
+  | 'ivFluids';
 export type UserRole = 'patient' | 'hospital' | 'coordinator';
+export type CallbackStatus = 'PENDING' | 'ASSIGNED' | 'COMPLETED';
 
 export interface BloodInventory {
   'A+': number;
@@ -25,6 +32,7 @@ export interface SupplyInventoryItem {
   facilityId: string;
   key: SupplyKey;
   name: string;
+  category: 'equipment' | 'medicine';
   stock: number;
   threshold: number;
   updatedAt: string;
@@ -49,11 +57,16 @@ export interface FacilityRecord {
     oxygenCylinders: number;
     ventilators: number;
     ppeKits: number;
+    insulin: number;
+    antibiotics: number;
+    ivFluids: number;
   };
   supplyItems: SupplyInventoryItem[];
   updatedAt: string;
   updatedMinutesAgo: number;
   acceptingPatients: boolean;
+  accessible: boolean;
+  accessNote: string;
 }
 
 export interface HealthProfileInput {
@@ -77,9 +90,11 @@ export interface ParsedSymptoms {
   needsOxygen: boolean;
   needsVentilator: boolean;
   needsBlood: boolean;
+  needsInsulin: boolean;
   pregnancy: boolean;
   unconscious: boolean;
   severeBleeding: boolean;
+  isolated: boolean;
   source: 'gemini' | 'groq' | 'rules';
 }
 
@@ -133,6 +148,7 @@ export interface CaseRecord {
   matches: FacilityMatch[];
   selectedFacilityId: string | null;
   status: CaseStatus;
+  isolated: boolean;
   rejectedFacilityIds: string[];
   handoff: HandoffRecord | null;
   createdAt: string;
@@ -145,6 +161,7 @@ export interface SupplyTransferItem {
   urgency: TriageLevel;
   supplyKey: SupplyKey;
   supplyLabel: string;
+  category: 'equipment' | 'medicine';
   fromFacilityId: string;
   fromName: string;
   surplusAmount: number;
@@ -165,5 +182,14 @@ export interface SmsMessageRecord {
   direction: 'in' | 'out';
   body: string;
   caseId: string | null;
+  createdAt: string;
+}
+
+export interface DoctorCallbackRecord {
+  id: string;
+  name: string;
+  phone: string;
+  issue: string;
+  status: CallbackStatus;
   createdAt: string;
 }

@@ -23,65 +23,53 @@ interface ApiEndpoint {
 const API_ENDPOINTS: ApiEndpoint[] = [
   {
     method: 'POST',
-    path: '/v1/cases/sos',
-    summary: 'Create an incoming SOS case with triage score, consent flag, and location.',
-    auth: 'Bearer token / Mutual TLS',
+    path: '/api/sos',
+    summary: 'Submit distress SOS for AI symptom parsing, rule-based triage, and smart facility matching.',
+    auth: 'Open demo (add API key in production)',
     samplePayload: `{
-  "caseId": "CASE-1042",
-  "triageLevel": "RED",
-  "triageScore": 92,
-  "reasons": ["Low oxygen (88%)", "Chest pain"],
-  "location": { "lat": 12.9756, "lng": 77.6066 },
-  "consentGranted": true
+  "text": "chest pain, age 65, oxygen 88",
+  "location": "12.9756, 77.6066",
+  "channel": "app"
 }`,
   },
   {
     method: 'PATCH',
-    path: '/v1/cases/{caseId}/ambulance',
-    summary: 'Update ambulance assignment, ETA, handoff token, and dispatch milestone.',
-    auth: 'Facility API key',
+    path: '/api/handoff/{caseId}/status',
+    summary: 'Update ambulance dispatch milestone (dispatched -> picked_up -> arrived / RECEIVED).',
+    auth: 'Open demo (add facility key in production)',
     samplePayload: `{
-  "caseId": "CASE-1042",
-  "hospitalId": "FAC-01",
-  "caseStatus": "accepted",
-  "ambulanceNumber": "Ambulance 108",
-  "etaMinutes": 9,
-  "token": "HND-4821",
   "ambulanceStatus": "picked_up"
 }`,
   },
   {
     method: 'GET',
-    path: '/v1/facilities/capacity',
-    summary: 'Fetch real-time staffed beds, blood units, oxygen cylinders, and ventilators.',
-    auth: 'Coordinator role key',
+    path: '/api/facilities',
+    summary: 'Fetch real-time staffed beds, blood units, equipment, essential medicines, and road accessibility.',
+    auth: 'Open demo',
     samplePayload: `{
-  "region": "Bengaluru Urban",
-  "updatedAt": "2026-12-20T09:42:00+05:30",
   "facilities": [
     {
-      "facilityId": "FAC-01",
-      "name": "City Hospital",
-      "staffedBeds": 14,
-      "oxygenCylinders": 32,
-      "ventilators": 8,
-      "acceptingPatients": true
+      "facilityId": "fac-001",
+      "name": "St. Martha's Medical Centre",
+      "beds": { "total": 420, "occupied": 368, "staffed": 34 },
+      "supplies": { "oxygenCylinders": 64, "ventilators": 19, "insulin": 42, "antibiotics": 120 },
+      "acceptingPatients": true,
+      "accessible": true
     }
   ]
 }`,
   },
   {
     method: 'POST',
-    path: '/v1/transfers/approve',
-    summary: 'Approve inter-facility redistribution of oxygen, ventilators, or PPE stock.',
-    auth: 'District coordinator key',
+    path: '/api/supply/approve',
+    summary: 'Approve atomic inter-facility redistribution of oxygen, ventilators, PPE, or essential medicines.',
+    auth: 'Open demo (add coordinator key in production)',
     samplePayload: `{
-  "transferId": "TR-001",
-  "supply": "oxygenCylinders",
-  "quantity": 20,
-  "fromFacilityId": "FAC-03",
-  "toFacilityId": "FAC-06",
-  "approvedBy": "coord-blr-01"
+  "requestId": "req-001",
+  "supplyKey": "oxygenCylinders",
+  "amount": 20,
+  "fromFacilityId": "fac-003",
+  "toFacilityId": "fac-006"
 }`,
   },
 ];
@@ -90,34 +78,34 @@ const COMPATIBILITY_MATRIX = [
   {
     system: '108 / 112 CAD Dispatch',
     protocol: 'Webhook + JSON REST',
-    status: 'Supported',
+    status: 'API ready',
     note: 'Maps handoff tokens and ETA updates straight to active EMS dispatches.',
   },
   {
     system: 'State Health Dashboards',
-    protocol: 'OpenAPI 3.1 + CSV Export',
+    protocol: 'OpenAPI 3.1 (/api/openapi.json) + CSV',
     status: 'Supported',
-    note: 'Daily or hourly capacity snapshots with zero proprietary lock-in.',
+    note: 'Live CSV snapshots for facilities, medicines, and active cases.',
   },
   {
     system: 'Hospital Desk / HMIS',
     protocol: 'Browser Portal + REST',
     status: 'Supported',
-    note: 'Zero-install acceptance queue for ER triage desks and ward nurses.',
+    note: 'Zero-install priority acceptance queue, beds, medicines, and callback desk.',
   },
   {
     system: 'SMS & IVR Gateways',
-    protocol: 'HTTP Callback / SMPP',
-    status: 'Pilot ready',
-    note: 'Fallback emergency alerts and family notifications on low bandwidth.',
+    protocol: 'POST /api/sms',
+    status: 'Simulator live',
+    note: 'Fallback distress triage, skipped-facility reasoning, and STATUS replies.',
   },
 ] as const;
 
 const DEPLOYMENT_METRICS = [
-  { label: 'Hosting model', value: 'Self-hosted / GovCloud', detail: 'Docker & Kubernetes manifests' },
-  { label: 'Data format', value: 'JSON & CSV', detail: 'OpenAPI 3.1 schema included' },
-  { label: 'Target SLA', value: '99.9%', detail: 'Multi-zone failover ready' },
-  { label: 'Audit retention', value: '365 days', detail: 'Immutable handoff logs' },
+  { label: 'Hosting model', value: 'Self-hosted', detail: 'Dockerfile + docker-compose.yml included' },
+  { label: 'Data format', value: 'JSON & CSV', detail: 'Live spec at /api/openapi.json' },
+  { label: 'Database', value: 'SQLite (WAL)', detail: 'Zero-DevOps single file, Postgres-ready' },
+  { label: 'AI fallback', value: 'Rule-based', detail: 'Works offline without API keys' },
 ] as const;
 
 const METHOD_BADGES: Record<ApiEndpoint['method'], string> = {

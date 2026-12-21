@@ -59,6 +59,9 @@ export function scoreTriage(
   if (parsed.pregnancy) {
     add(24, 'Obstetric / pregnancy alert');
   }
+  if (parsed.isolated) {
+    add(12, 'Isolated / road access blocked');
+  }
   if (/severe\s*(abdominal|stomach)\s*pain/.test(lower)) {
     add(28, 'Severe abdominal pain');
   }

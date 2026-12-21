@@ -7,16 +7,23 @@ import {
   type AmbulanceStatus,
   type StoredCaseStatus,
 } from '../../lib/cases';
-import { api, type ApiCase, type ApiFacility, type SupplyKey } from '../../lib/api';
+import { api, type ApiCallback, type ApiCase, type ApiFacility, type CallbackStatus, type SupplyKey } from '../../lib/api';
 import { useStore } from '../../lib/store';
 import type { TriageLevel } from '../../lib/types';
 
-type HospitalTab = 'incoming' | 'capacity';
+type HospitalTab = 'incoming' | 'capacity' | 'callbacks';
 type CaseState = 'incoming' | 'active' | 'rejected';
+
+const TRIAGE_ORDER: Record<TriageLevel, number> = {
+  RED: 0,
+  AMBER: 1,
+  GREEN: 2,
+};
 
 interface IncomingCase {
   id: string;
   channel: 'app' | 'sms' | 'voice';
+  isolated: boolean;
   patientName: string;
   age: number | null;
   bloodGroup: string;
@@ -68,6 +75,7 @@ function mapApiCase(c: ApiCase, facilityId: string): IncomingCase {
   return {
     id: c.caseId,
     channel: c.channel,
+    isolated: Boolean(c.isolated),
     patientName: c.patientName,
     age: c.age,
     bloodGroup: c.bloodGroup || 'Unknown',
@@ -141,6 +149,7 @@ export default function HospitalPage({ initialTab = 'incoming' }: HospitalPagePr
     staffed: { count: 0, freshness: 'loading…' },
   });
   const [supplies, setSupplies] = useState<SupplyItem[]>([]);
+  const [callbacks, setCallbacks] = useState<ApiCallback[]>([]);
   const [loadError, setLoadError] = useState('');
 
   const [modalSupply, setModalSupply] = useState<SupplyItem | null>(null);
@@ -161,14 +170,16 @@ export default function HospitalPage({ initialTab = 'incoming' }: HospitalPagePr
 
   const loadFacilityData = useCallback(async (facilityId: string) => {
     try {
-      const [allFacilities, detail] = await Promise.all([
+      const [allFacilities, detail, cbList] = await Promise.all([
         api.getFacilities(),
         api.getFacilityDetail(facilityId),
+        api.getCallbacks(),
       ]);
       setFacilities(allFacilities);
       setBeds(mapBeds(detail.facility));
       setSupplies(mapSupplies(detail.facility));
       setCases(detail.cases.map((c) => mapApiCase(c, facilityId)));
+      setCallbacks(cbList);
       setLoadError('');
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Unable to reach CareMesh API.');
@@ -299,9 +310,23 @@ export default function HospitalPage({ initialTab = 'incoming' }: HospitalPagePr
     }
   };
 
-  const incomingCases = cases.filter((c) => c.state === 'incoming');
+  const handleCallbackStatus = async (id: string, status: CallbackStatus) => {
+    try {
+      await api.updateCallbackStatus(id, status);
+      await loadFacilityData(selectedFacilityId);
+      setToast(`Callback updated to ${status.toLowerCase()}`);
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Failed to update callback');
+    }
+  };
+
+  // Strict crisis-first sorting: RED -> AMBER -> GREEN, then highest triage score
+  const incomingCases = cases
+    .filter((c) => c.state === 'incoming')
+    .sort((a, b) => TRIAGE_ORDER[a.triageLevel] - TRIAGE_ORDER[b.triageLevel] || b.triageScore - a.triageScore);
   const activeCases = cases.filter((c) => c.state === 'active');
   const rejectedCases = cases.filter((c) => c.state === 'rejected');
+  const pendingCallbacksCount = callbacks.filter((cb) => cb.status !== 'COMPLETED').length;
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F5F1E9] text-[#252627]">
@@ -370,7 +395,20 @@ export default function HospitalPage({ initialTab = 'incoming' }: HospitalPagePr
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Capacity
+            Capacity &amp; Medicines
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'callbacks'}
+            onClick={() => setActiveTab('callbacks')}
+            className={`min-h-[42px] flex-1 cursor-pointer whitespace-nowrap rounded-lg px-5 py-2 text-sm font-semibold transition-colors duration-150 sm:flex-none ${
+              activeTab === 'callbacks'
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Remote Callbacks ({pendingCallbacksCount})
           </button>
         </div>
 
@@ -406,6 +444,11 @@ export default function HospitalPage({ initialTab = 'incoming' }: HospitalPagePr
                             <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
                               {item.channel}
                             </span>
+                            {item.isolated && (
+                              <span className="rounded-full border border-red-300 bg-red-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-900">
+                                Isolated / Road Blocked
+                              </span>
+                            )}
                           </div>
 
                           <div>
@@ -706,6 +749,67 @@ export default function HospitalPage({ initialTab = 'incoming' }: HospitalPagePr
               </div>
             </section>
           </div>
+        )}
+
+        {activeTab === 'callbacks' && (
+          <section className="space-y-4">
+            <div>
+              <h2 className="font-display text-lg font-semibold text-slate-900">
+                Remote patient callback queue
+              </h2>
+              <p className="mt-0.5 text-sm text-slate-600">
+                Requests submitted from the AI Health Guide by patients in isolated or low-access areas.
+              </p>
+            </div>
+            {callbacks.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+                No doctor callback requests waiting.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {callbacks.map((cb) => (
+                  <article key={cb.id} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${
+                          cb.status === 'PENDING'
+                            ? 'border-amber-300 bg-amber-50 text-amber-900'
+                            : cb.status === 'ASSIGNED'
+                              ? 'border-blue-300 bg-blue-50 text-blue-900'
+                              : 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                        }`}>
+                          {cb.status}
+                        </span>
+                        <span className="font-mono text-xs text-slate-500">{cb.phone}</span>
+                      </div>
+                      <h3 className="font-display text-lg font-bold text-slate-900">{cb.name}</h3>
+                      <p className="text-sm text-slate-700">{cb.issue}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {cb.status === 'PENDING' && (
+                        <button
+                          type="button"
+                          onClick={() => void handleCallbackStatus(cb.id, 'ASSIGNED')}
+                          className="min-h-[40px] cursor-pointer rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                        >
+                          Claim call
+                        </button>
+                      )}
+                      {cb.status !== 'COMPLETED' && (
+                        <button
+                          type="button"
+                          onClick={() => void handleCallbackStatus(cb.id, 'COMPLETED')}
+                          className="min-h-[40px] cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          Mark completed
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
         )}
       </main>
 

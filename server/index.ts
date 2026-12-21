@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express, { type Request, type Response } from 'express';
 import {
+  ALL_SUPPLY_KEYS,
   DEFAULT_REF_LAT,
   DEFAULT_REF_LNG,
   generateNextCaseId,
@@ -21,7 +22,7 @@ import { acceptCaseHandoff, rejectCaseHandoff, updateAmbulanceStatus } from './e
 import { matchFacilities } from './engines/matching.ts';
 import { approveSupplyTransfer, createSupplyRequest, listSupplyAllocations } from './engines/supply.ts';
 import { scoreTriage } from './engines/triage.ts';
-import type { AmbulanceStatus, CaseChannel, HealthProfileInput, SupplyKey, UserRole } from './types.ts';
+import type { AmbulanceStatus, CallbackStatus, CaseChannel, HealthProfileInput, SupplyKey, UserRole } from './types.ts';
 
 const PORT = Number(process.env.PORT || 3001);
 const DEMO_OTP = '1234';
@@ -129,8 +130,8 @@ async function createSosCase(params: {
       id, channel, patient_name, patient_phone, age, blood_group, allergies, medications,
       chronic_conditions_json, symptom_text, parsed_json, location_text, lat, lng,
       triage_level, triage_score, triage_reasons_json, matches_json, selected_facility_id,
-      status, rejected_facility_ids_json, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)
+      status, isolated, rejected_facility_ids_json, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)
   `).run(
     caseId,
     channel,
@@ -152,6 +153,7 @@ async function createSosCase(params: {
     JSON.stringify(matches),
     selectedFacilityId,
     topMatch ? 'MATCHED' : 'REQUESTED',
+    parsed.isolated ? 1 : 0,
     now,
     now,
   );
@@ -162,6 +164,7 @@ async function createSosCase(params: {
     triage,
     matches,
     parsed,
+    isolated: parsed.isolated,
     case: created,
   };
 }
@@ -210,8 +213,39 @@ app.get('/api/facilities', (req: Request, res: Response) => {
   if (req.query.trauma === '1' || req.query.trauma === 'true') {
     facilities = facilities.filter((f) => f.capabilities.some((c) => c.toLowerCase().includes('trauma')));
   }
+  if (req.query.medicines === '1' || req.query.medicines === 'true') {
+    facilities = facilities.filter((f) => f.supplies.insulin > 0 && f.supplies.antibiotics > 0 && f.supplies.ivFluids > 0);
+  }
+  if (req.query.accessible === '1' || req.query.accessible === 'true') {
+    facilities = facilities.filter((f) => f.accessible);
+  }
 
   res.json({ facilities });
+});
+
+app.patch('/api/facilities/:id/access', (req: Request, res: Response) => {
+  const facilityId = String(req.params.id);
+  const existing = getFacilityById(facilityId);
+  if (!existing) {
+    res.status(404).json({ error: `Facility ${facilityId} not found` });
+    return;
+  }
+  const body = (req.body ?? {}) as { accessible?: boolean; accessNote?: string };
+  const accessible = typeof body.accessible === 'boolean' ? body.accessible : !existing.accessible;
+  const accessNote =
+    typeof body.accessNote === 'string'
+      ? body.accessNote.trim()
+      : accessible
+        ? ''
+        : 'Approach road blocked — ambulance access cut off';
+  const now = new Date().toISOString();
+  getDb().prepare(`UPDATE facilities SET accessible = ?, access_note = ?, updated_at = ? WHERE id = ?`).run(
+    accessible ? 1 : 0,
+    accessNote,
+    now,
+    facilityId,
+  );
+  res.json({ facility: getFacilityById(facilityId) });
 });
 
 app.get('/api/facilities/:id', (req: Request, res: Response) => {
@@ -294,8 +328,8 @@ app.patch('/api/facilities/:id/supplies', (req: Request, res: Response) => {
 
   const body = (req.body ?? {}) as { key?: SupplyKey; stock?: number; delta?: number };
   const key = body.key;
-  if (key !== 'oxygenCylinders' && key !== 'ventilators' && key !== 'ppeKits') {
-    res.status(400).json({ error: 'Valid supply key required: oxygenCylinders | ventilators | ppeKits' });
+  if (!key || !ALL_SUPPLY_KEYS.includes(key)) {
+    res.status(400).json({ error: `Valid supply key required: ${ALL_SUPPLY_KEYS.join(' | ')}` });
     return;
   }
 
@@ -580,7 +614,11 @@ app.get('/api/coordinator/export', (req: Request, res: Response) => {
     'Oxygen Cylinders',
     'Ventilators',
     'PPE Kits',
+    'Insulin Vials',
+    'Antibiotics',
+    'IV/ORS Fluids',
     'Accepting',
+    'Accessible',
     'Updated Minutes Ago',
   ];
   const rows = facilities.map((f) => [
@@ -592,7 +630,11 @@ app.get('/api/coordinator/export', (req: Request, res: Response) => {
     escapeCsvCell(f.supplies.oxygenCylinders),
     escapeCsvCell(f.supplies.ventilators),
     escapeCsvCell(f.supplies.ppeKits),
+    escapeCsvCell(f.supplies.insulin),
+    escapeCsvCell(f.supplies.antibiotics),
+    escapeCsvCell(f.supplies.ivFluids),
     escapeCsvCell(f.acceptingPatients ? 'Yes' : 'No'),
+    escapeCsvCell(f.accessible ? 'Yes' : 'Blocked'),
     escapeCsvCell(f.updatedMinutesAgo),
   ]);
   const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
@@ -668,9 +710,12 @@ app.post('/api/sms', async (req: Request, res: Response) => {
     const topMatch = sos.matches.find((m) => !m.skipped);
     const skipped = sos.matches.find((m) => m.skipped);
     const skippedNote = skipped ? ` Skipped ${skipped.name} (${skipped.skippedReason}).` : '';
+    const isolatedNote = sos.isolated
+      ? ' ISOLATED ZONE: Stay elevated/safe, apply direct pressure for bleeding, sip clean water if conscious, remote callback queued.'
+      : '';
     const replyText = topMatch
-      ? `CareMesh [${sos.caseId}] ${sos.triage.level} (${sos.triage.score}/100). Reasons: ${sos.triage.reasons.slice(0, 2).join(', ')}. Routed to ${topMatch.name} (${topMatch.staffedBeds} staffed beds).${skippedNote} Reply STATUS ${sos.caseId}.`
-      : `CareMesh [${sos.caseId}] ${sos.triage.level} (${sos.triage.score}/100). Alert escalated to regional coordinator.`;
+      ? `CareMesh [${sos.caseId}] ${sos.triage.level} (${sos.triage.score}/100). Reasons: ${sos.triage.reasons.slice(0, 2).join(', ')}. Routed to ${topMatch.name} (${topMatch.staffedBeds} staffed beds).${skippedNote}${isolatedNote} Reply STATUS ${sos.caseId}.`
+      : `CareMesh [${sos.caseId}] ${sos.triage.level} (${sos.triage.score}/100). Alert escalated to regional coordinator.${isolatedNote}`;
 
     const outbound = recordSms(phone, 'out', replyText, sos.caseId);
     res.status(201).json({ inbound, outbound, sos });
@@ -715,8 +760,82 @@ app.post('/api/callbacks', (req: Request, res: Response) => {
 });
 
 app.get('/api/callbacks', (_req: Request, res: Response) => {
-  const rows = getDb().prepare(`SELECT * FROM doctor_callbacks ORDER BY created_at DESC`).all();
-  res.json({ callbacks: rows });
+  const rows = getDb().prepare(`
+    SELECT * FROM doctor_callbacks
+    ORDER BY
+      CASE status WHEN 'PENDING' THEN 0 WHEN 'ASSIGNED' THEN 1 ELSE 2 END ASC,
+      created_at ASC
+  `).all() as Array<Record<string, unknown>>;
+  res.json({
+    callbacks: rows.map((r) => ({
+      id: String(r.id),
+      name: String(r.name),
+      phone: String(r.phone),
+      issue: String(r.issue),
+      status: r.status as CallbackStatus,
+      createdAt: String(r.created_at),
+    })),
+  });
+});
+
+app.patch('/api/callbacks/:id', (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const { status } = (req.body ?? {}) as { status?: CallbackStatus };
+  if (status !== 'PENDING' && status !== 'ASSIGNED' && status !== 'COMPLETED') {
+    res.status(400).json({ error: 'status must be PENDING | ASSIGNED | COMPLETED' });
+    return;
+  }
+  const db = getDb();
+  const existing = db.prepare(`SELECT * FROM doctor_callbacks WHERE id = ?`).get(id) as Record<string, unknown> | undefined;
+  if (!existing) {
+    res.status(404).json({ error: 'Callback not found' });
+    return;
+  }
+  db.prepare(`UPDATE doctor_callbacks SET status = ? WHERE id = ?`).run(status, id);
+  res.json({
+    callback: {
+      id: String(existing.id),
+      name: String(existing.name),
+      phone: String(existing.phone),
+      issue: String(existing.issue),
+      status,
+      createdAt: String(existing.created_at),
+    },
+  });
+});
+
+// Live OpenAPI 3.1 schema matching actual implemented routes
+app.get('/api/openapi.json', (_req: Request, res: Response) => {
+  res.json({
+    openapi: '3.1.0',
+    info: {
+      title: 'CareMesh Emergency Coordination API',
+      version: '1.0.0',
+      description: 'Open-source emergency triage, staffed bed capacity, essential medicines, supply redistribution, SMS gateway, and handoff API.',
+    },
+    servers: [{ url: '/api' }],
+    paths: {
+      '/health': { get: { summary: 'API health check, DB counts, and active AI provider' } },
+      '/facilities': { get: { summary: 'List facilities with staffed beds, blood, equipment, medicines, and road accessibility' } },
+      '/facilities/{id}/beds': { patch: { summary: 'Update total, occupied, or staffed & ready bed counters' } },
+      '/facilities/{id}/supplies': { patch: { summary: 'Update equipment or medicine stock' } },
+      '/facilities/{id}/access': { patch: { summary: 'Mark a facility road-accessible or cut off / flooded' } },
+      '/sos': { post: { summary: 'Submit distress SOS for AI parse, rule-based triage, and smart facility matching' } },
+      '/cases/{id}': { get: { summary: 'Fetch live case status, triage, matches, and handoff token' } },
+      '/cases/{id}/select': { post: { summary: 'Route a matched case to a chosen accepting facility' } },
+      '/handoff/accept': { post: { summary: 'Accept case atomically (decrement staffed bed, issue HND-XXXX token, dispatch ambulance)' } },
+      '/handoff/reject': { post: { summary: 'Decline case and auto-reroute to next best eligible hospital' } },
+      '/handoff/{caseId}/status': { patch: { summary: 'Advance ambulance status: dispatched -> picked_up -> arrived (RECEIVED)' } },
+      '/supply': { get: { summary: 'List urgency-ranked supply & medicine requests and auto-detected shortages' }, post: { summary: 'Create a hospital supply or medicine request' } },
+      '/supply/approve': { post: { summary: 'Execute atomic inter-facility supply or medicine transfer' } },
+      '/coordinator': { get: { summary: 'Aggregated regional stats, facilities, active cases, and pending transfers' } },
+      '/coordinator/export': { get: { summary: 'Download CSV snapshot (facilities or ?type=cases)' } },
+      '/sms': { get: { summary: 'List SMS simulator message history' }, post: { summary: 'Simulate inbound SMS SOS, STATUS, or HELP command' } },
+      '/guide': { post: { summary: 'AI Health Guide with deterministic red-flag emergency escalation' } },
+      '/callbacks': { get: { summary: 'List remote patient doctor callback queue' }, post: { summary: 'Request a doctor callback' } },
+      '/callbacks/{id}': { patch: { summary: 'Update doctor callback status (PENDING / ASSIGNED / COMPLETED)' } },
+    },
+  });
 });
 
 // ---------------------------------------------------------------------------

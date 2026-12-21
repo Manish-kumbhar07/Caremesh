@@ -116,9 +116,11 @@ export function parseSymptomsWithRules(
   let needsOxygen = false;
   let needsVentilator = false;
   let needsBlood = false;
+  let needsInsulin = false;
   let pregnancy = false;
   let unconscious = false;
   let severeBleeding = false;
+  let isolated = false;
 
   const addCap = (cap: string) => {
     if (!requiredCapabilities.includes(cap)) requiredCapabilities.push(cap);
@@ -207,6 +209,14 @@ export function parseSymptomsWithRules(
   if (/sprain|twist|cut\b|scrape|mild|minor|rash/.test(lower)) {
     symptoms.push('minor injury / symptom');
   }
+  if (/insulin|diabet|blood\s*sugar|hyperglyc|hypoglyc/.test(lower)) {
+    needsInsulin = true;
+    symptoms.push('insulin / diabetic need');
+  }
+  if (/flood|trapped|cut\s*off|isolated|landslide|road\s*blocked|bridge\s*collapsed|can'?t\s*reach|cannot\s*reach|stranded|no\s*road|inaccessible/.test(lower)) {
+    isolated = true;
+    symptoms.push('isolated / road inaccessible');
+  }
   if (symptoms.length === 0 && text.trim()) {
     symptoms.push(text.trim().slice(0, 60));
   }
@@ -221,9 +231,11 @@ export function parseSymptomsWithRules(
     needsOxygen,
     needsVentilator,
     needsBlood,
+    needsInsulin,
     pregnancy,
     unconscious,
     severeBleeding,
+    isolated,
     source: 'rules',
   };
 }
@@ -309,9 +321,11 @@ Message: """${text.trim()}"""`;
       needsOxygen: Boolean(parsed.needsOxygen || baseline.needsOxygen),
       needsVentilator: Boolean(parsed.needsVentilator || baseline.needsVentilator),
       needsBlood: Boolean(parsed.needsBlood || baseline.needsBlood),
+      needsInsulin: Boolean(parsed.needsInsulin || baseline.needsInsulin),
       pregnancy: Boolean(parsed.pregnancy || baseline.pregnancy),
       unconscious: Boolean(parsed.unconscious || baseline.unconscious),
       severeBleeding: Boolean(parsed.severeBleeding || baseline.severeBleeding),
+      isolated: Boolean(parsed.isolated || baseline.isolated),
       source: provider,
     };
   } catch {

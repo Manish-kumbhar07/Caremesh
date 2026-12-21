@@ -1,0 +1,16 @@
+services:
+  caremesh:
+    build: .
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - DATABASE_PATH=/app/data/caremesh.db
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+    volumes:
+      - caremesh_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  caremesh_data:

@@ -23,9 +23,14 @@ export interface Facility {
     oxygenCylinders: number;
     ventilators: number;
     ppeKits: number;
+    insulin?: number;
+    antibiotics?: number;
+    ivFluids?: number;
   };
   updatedMinutesAgo: number;
   acceptingPatients: boolean;
+  accessible?: boolean;
+  accessNote?: string;
 }
 
 export const MOCK_FACILITIES: Facility[] = [

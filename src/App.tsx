@@ -16,6 +16,7 @@ import ProfilePage from './app/patient/profile/page';
 import HospitalPage from './app/hospital/page';
 import CoordinatorPage from './app/coordinator/page';
 import SmsSimulatorPage from './app/sms/page';
+import TrackCasePage from './app/track/page';
 
 export default function App() {
   return (
@@ -49,6 +50,7 @@ export default function App() {
           <Route path="/coordinator/export" element={<CoordinatorPage title="Export" section="export" />} />
 
           <Route path="/sms" element={<SmsSimulatorPage />} />
+          <Route path="/track/:caseId" element={<TrackCasePage />} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
