@@ -64,11 +64,12 @@ export function calculateProfileCompleteness(profile: HealthProfile | null): num
   if (!profile) return 0;
 
   let completed = 0;
-  const ageNum = Number(profile.age);
-  if (profile.age.trim() !== '' && Number.isFinite(ageNum) && ageNum >= 1 && ageNum <= 120) {
+  const trimmedAge = profile.age.trim();
+  const ageNum = Number(trimmedAge);
+  if (trimmedAge !== '' && Number.isFinite(ageNum) && ageNum >= 0 && ageNum <= 120) {
     completed += 1;
   }
-  if (BLOOD_GROUPS.includes(profile.bloodGroup as BloodGroup)) {
+  if (profile.bloodGroup.trim() !== '') {
     completed += 1;
   }
   if (profile.allergies.trim() !== '') {
@@ -83,7 +84,7 @@ export function calculateProfileCompleteness(profile: HealthProfile | null): num
   if (profile.emergencyContactName.trim() !== '') {
     completed += 1;
   }
-  if (/^\d{10}$/.test(profile.emergencyContactPhone.trim())) {
+  if (/^\d{10}$/.test(profile.emergencyContactPhone.replace(/\D/g, ''))) {
     completed += 1;
   }
   if (profile.consent === true) {

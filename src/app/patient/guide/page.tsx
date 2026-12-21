@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, PhoneCall, Send } from 'lucide-react';
-import { askHealthGuide, GUIDE_DISCLAIMER } from '../../../lib/mockGuide';
+import { GUIDE_DISCLAIMER } from '../../../lib/mockGuide';
+import { api } from '../../../lib/api';
 import { useStore } from '../../../lib/store';
 
 interface ChatMessage {
@@ -64,7 +65,7 @@ export default function GuidePage() {
     setIsResponding(true);
 
     try {
-      const reply = await askHealthGuide(trimmed);
+      const reply = await api.askGuide(trimmed);
       const aiMessage: ChatMessage = {
         id: `ai-${Date.now()}`,
         sender: 'ai',
@@ -87,7 +88,7 @@ export default function GuidePage() {
     }
   };
 
-  const handleCallbackSubmit = (event: FormEvent) => {
+  const handleCallbackSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setCallbackError('');
 
@@ -108,8 +109,13 @@ export default function GuidePage() {
       return;
     }
 
-    setCallbackSubmitted(true);
-    setShowCallbackForm(false);
+    try {
+      await api.createCallback({ name: cleanName, phone: cleanPhone, issue: cleanIssue });
+      setCallbackSubmitted(true);
+      setShowCallbackForm(false);
+    } catch (err) {
+      setCallbackError(err instanceof Error ? err.message : 'Unable to submit callback request.');
+    }
   };
 
   return (

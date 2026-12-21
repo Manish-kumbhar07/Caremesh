@@ -1,93 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
 import type * as LeafletNS from 'leaflet';
 import { Download } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
-import { MOCK_FACILITIES, type Facility } from '../../lib/mockFacilities';
+import { type Facility } from '../../lib/mockFacilities';
+import { api, type ApiSupplyTransfer } from '../../lib/api';
 import type { TriageLevel } from '../../lib/types';
 
-type SupplyKey = 'oxygenCylinders' | 'ventilators' | 'ppeKits';
-
-interface SupplyTransfer {
-  id: string;
-  urgency: TriageLevel;
-  supplyKey: SupplyKey;
-  supplyLabel: string;
-  fromFacilityId: string;
-  fromName: string;
-  surplusAmount: number;
-  toFacilityId: string;
-  toName: string;
-  transferAmount: number;
-  approved: boolean;
-}
-
-const URGENCY_ORDER: Record<TriageLevel, number> = {
-  RED: 0,
-  AMBER: 1,
-  GREEN: 2,
-};
+type SupplyTransfer = ApiSupplyTransfer;
 
 const URGENCY_STYLES: Record<TriageLevel, string> = {
   RED: 'border-red-300 bg-red-50 text-red-800',
   AMBER: 'border-amber-300 bg-amber-50 text-amber-800',
   GREEN: 'border-emerald-300 bg-emerald-50 text-emerald-800',
 };
-
-const INITIAL_TRANSFERS: SupplyTransfer[] = [
-  {
-    id: 'tr-001',
-    urgency: 'RED',
-    supplyKey: 'oxygenCylinders',
-    supplyLabel: 'oxygen',
-    fromFacilityId: 'fac-003',
-    fromName: 'Manipal Hospital, Old Airport Road',
-    surplusAmount: 30,
-    toFacilityId: 'fac-006',
-    toName: 'Sanjay Gandhi Trauma & Ortho Centre',
-    transferAmount: 20,
-    approved: false,
-  },
-  {
-    id: 'tr-002',
-    urgency: 'RED',
-    supplyKey: 'ventilators',
-    supplyLabel: 'ventilators',
-    fromFacilityId: 'fac-008',
-    fromName: 'Narayana Multispeciality Hospital',
-    surplusAmount: 10,
-    toFacilityId: 'fac-006',
-    toName: 'Sanjay Gandhi Trauma & Ortho Centre',
-    transferAmount: 4,
-    approved: false,
-  },
-  {
-    id: 'tr-003',
-    urgency: 'AMBER',
-    supplyKey: 'oxygenCylinders',
-    supplyLabel: 'oxygen',
-    fromFacilityId: 'fac-007',
-    fromName: 'Sakra World Hospital',
-    surplusAmount: 25,
-    toFacilityId: 'fac-004',
-    toName: 'Bowring & Lady Curzon Hospital',
-    transferAmount: 15,
-    approved: false,
-  },
-  {
-    id: 'tr-004',
-    urgency: 'GREEN',
-    supplyKey: 'ppeKits',
-    supplyLabel: 'PPE kits',
-    fromFacilityId: 'fac-001',
-    fromName: 'St. Martha’s Medical Centre',
-    surplusAmount: 120,
-    toFacilityId: 'fac-002',
-    toName: 'Victoria Government Hospital',
-    transferAmount: 60,
-    approved: false,
-  },
-];
 
 function getPinColor(staffedBeds: number): string {
   if (staffedBeds > 3) return '#059669'; // emerald-600
@@ -99,12 +25,15 @@ function formatFreshness(minutesAgo: number): string {
   return minutesAgo === 0 ? 'updated just now' : `updated ${minutesAgo} min ago`;
 }
 
-function escapeCsvCell(value: string | number | boolean): string {
-  const str = String(value);
-  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
+function buildPinIcon(L: typeof LeafletNS, staffedBeds: number): LeafletNS.DivIcon {
+  const pinColor = getPinColor(staffedBeds);
+  return L.divIcon({
+    className: '',
+    html: `<div style="width:18px;height:18px;border-radius:9999px;background:${pinColor};border:3px solid #ffffff;box-shadow:0 2px 6px rgba(15,23,42,0.35);"></div>`,
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
+    popupAnchor: [0, -10],
+  });
 }
 
 function buildPopupElement(facility: Facility): HTMLElement {
@@ -181,26 +110,39 @@ export default function CoordinatorPage({
   title = 'Coordinator dashboard',
   section = 'map',
 }: CoordinatorPageProps) {
-  const [facilities, setFacilities] = useState<Facility[]>(() =>
-    MOCK_FACILITIES.map((f) => ({
-      ...f,
-      beds: { ...f.beds },
-      blood: { ...f.blood },
-      supplies: { ...f.supplies },
-      capabilities: [...f.capabilities],
-    })),
-  );
-  const [transfers, setTransfers] = useState<SupplyTransfer[]>(() =>
-    [...INITIAL_TRANSFERS].sort((a, b) => URGENCY_ORDER[a.urgency] - URGENCY_ORDER[b.urgency]),
-  );
+  const [facilities, setFacilities] = useState<Facility[]>([]);
+  const [transfers, setTransfers] = useState<SupplyTransfer[]>([]);
+  const [activeCasesCount, setActiveCasesCount] = useState(0);
   const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>(null);
   const [tileError, setTileError] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<LeafletNS.Map | null>(null);
   const leafletRef = useRef<typeof LeafletNS | null>(null);
   const markersRef = useRef<Record<string, LeafletNS.Marker>>({});
+  const fittedRef = useRef(false);
   const allocationRef = useRef<HTMLElement | null>(null);
+
+  const loadCoordinatorData = useCallback(async () => {
+    try {
+      const data = await api.getCoordinator();
+      setFacilities(data.facilities);
+      setTransfers(data.transfers);
+      setActiveCasesCount(data.stats.activeCases);
+      setLoadError('');
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Unable to reach CareMesh API.');
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadCoordinatorData();
+    const interval = window.setInterval(() => {
+      void loadCoordinatorData();
+    }, 5000);
+    return () => window.clearInterval(interval);
+  }, [loadCoordinatorData]);
 
   useEffect(() => {
     if (section === 'allocation') {
@@ -239,35 +181,6 @@ export default function CoordinatorPage({
 
         tileLayer.addTo(map);
         mapInstanceRef.current = map;
-
-        const bounds: [number, number][] = [];
-        MOCK_FACILITIES.forEach((facility) => {
-          const pinColor = getPinColor(facility.beds.staffed);
-          const icon = L.divIcon({
-            className: '',
-            html: `<div style="width:18px;height:18px;border-radius:9999px;background:${pinColor};border:3px solid #ffffff;box-shadow:0 2px 6px rgba(15,23,42,0.35);"></div>`,
-            iconSize: [18, 18],
-            iconAnchor: [9, 9],
-            popupAnchor: [0, -10],
-          });
-
-          const marker = L.marker([facility.lat, facility.lng], { icon })
-            .addTo(map)
-            .bindPopup(buildPopupElement(facility));
-
-          marker.on('click', () => {
-            if (active) {
-              setSelectedFacilityId(facility.facilityId);
-            }
-          });
-
-          markersRef.current[facility.facilityId] = marker;
-          bounds.push([facility.lat, facility.lng]);
-        });
-
-        if (bounds.length > 0) {
-          map.fitBounds(bounds, { padding: [36, 36] });
-        }
       } catch {
         if (active) {
           setTileError(true);
@@ -275,7 +188,7 @@ export default function CoordinatorPage({
       }
     }
 
-    initMap();
+    void initMap();
 
     return () => {
       active = false;
@@ -284,19 +197,41 @@ export default function CoordinatorPage({
         mapInstanceRef.current = null;
       }
       markersRef.current = {};
+      fittedRef.current = false;
     };
   }, []);
 
-  // Keep marker popups and pin colors synced after supply transfers update state
+  // Create or update markers (including pin colors AND popups) whenever live facilities update
   useEffect(() => {
     const L = leafletRef.current;
-    if (!L || !mapInstanceRef.current) return;
+    const map = mapInstanceRef.current;
+    if (!L || !map || facilities.length === 0) return;
 
+    const bounds: [number, number][] = [];
     facilities.forEach((facility) => {
-      const marker = markersRef.current[facility.facilityId];
-      if (!marker) return;
-      marker.setPopupContent(buildPopupElement(facility));
+      const existingMarker = markersRef.current[facility.facilityId];
+      if (existingMarker) {
+        existingMarker.setIcon(buildPinIcon(L, facility.beds.staffed));
+        existingMarker.setPopupContent(buildPopupElement(facility));
+      } else {
+        const marker = L.marker([facility.lat, facility.lng], {
+          icon: buildPinIcon(L, facility.beds.staffed),
+        })
+          .addTo(map)
+          .bindPopup(buildPopupElement(facility));
+
+        marker.on('click', () => {
+          setSelectedFacilityId(facility.facilityId);
+        });
+        markersRef.current[facility.facilityId] = marker;
+      }
+      bounds.push([facility.lat, facility.lng]);
     });
+
+    if (!fittedRef.current && bounds.length > 0) {
+      map.fitBounds(bounds, { padding: [36, 36] });
+      fittedRef.current = true;
+    }
   }, [facilities]);
 
   const handleFocusFacility = (facilityId: string) => {
@@ -310,75 +245,33 @@ export default function CoordinatorPage({
     }
   };
 
-  const handleApproveTransfer = (transferId: string) => {
+  const handleApproveTransfer = async (transferId: string) => {
     const transfer = transfers.find((t) => t.id === transferId);
     if (!transfer || transfer.approved) return;
 
-    setTransfers((prev) =>
-      prev.map((item) =>
-        item.id === transferId ? { ...item, approved: true } : item,
-      ),
-    );
-
-    setFacilities((prev) =>
-      prev.map((facility) => {
-        if (facility.facilityId === transfer.fromFacilityId) {
-          return {
-            ...facility,
-            supplies: {
-              ...facility.supplies,
-              [transfer.supplyKey]: Math.max(
-                0,
-                facility.supplies[transfer.supplyKey] - transfer.transferAmount,
-              ),
-            },
-            updatedMinutesAgo: 0,
-          };
-        }
-        if (facility.facilityId === transfer.toFacilityId) {
-          return {
-            ...facility,
-            supplies: {
-              ...facility.supplies,
-              [transfer.supplyKey]:
-                facility.supplies[transfer.supplyKey] + transfer.transferAmount,
-            },
-            updatedMinutesAgo: 0,
-          };
-        }
-        return facility;
-      }),
-    );
+    try {
+      const result = await api.approveSupplyTransfer({
+        requestId: transfer.requestId,
+        fromFacilityId: transfer.fromFacilityId,
+        toFacilityId: transfer.toFacilityId,
+        supplyKey: transfer.supplyKey,
+        amount: transfer.transferAmount,
+        urgency: transfer.urgency,
+      });
+      setFacilities(result.facilities);
+      setTransfers(result.transfers);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Failed to approve transfer.');
+    }
   };
 
-  const handleExportCsv = () => {
-    const headers = [
-      'Name',
-      'Staffed Beds',
-      'Oxygen Cylinders',
-      'Ventilators',
-      'Accepting',
-      'Updated Minutes Ago',
-    ];
-    const rows = facilities.map((facility) => [
-      escapeCsvCell(facility.name),
-      escapeCsvCell(facility.beds.staffed),
-      escapeCsvCell(facility.supplies.oxygenCylinders),
-      escapeCsvCell(facility.supplies.ventilators),
-      escapeCsvCell(facility.acceptingPatients ? 'Yes' : 'No'),
-      escapeCsvCell(facility.updatedMinutesAgo),
-    ]);
-
-    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
+  const handleExportCsv = (type: 'facilities' | 'cases' = 'facilities') => {
     const link = document.createElement('a');
-    link.href = url;
-    link.download = 'caremesh-facilities.csv';
+    link.href = `/api/coordinator/export?type=${type}`;
+    link.download = type === 'cases' ? 'caremesh-cases.csv' : 'caremesh-facilities.csv';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
   };
 
   const stats = useMemo(() => {
@@ -394,24 +287,40 @@ export default function CoordinatorPage({
       <Navbar role="coordinator" />
 
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+        {loadError && (
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+            {loadError}
+          </div>
+        )}
+
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-[#252627]">
               {title}
             </h1>
             <p className="mt-1 text-sm text-[#52504A]">
-              Regional capacity map, supply redistribution, and CSV export. Sample data.
+              Live ground truth · {activeCasesCount} active cases · auto-syncing every 5s.
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
-          >
-            <Download className="h-4 w-4" aria-hidden="true" />
-            Export CSV
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleExportCsv('facilities')}
+              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Export CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => handleExportCsv('cases')}
+              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-50"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Cases CSV
+            </button>
+          </div>
         </div>
 
         <section

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { MOCK_FACILITIES, type Facility } from '../../../lib/mockFacilities';
+import { api } from '../../../lib/api';
 
 type FilterKey = 'staffed' | 'oxygen' | 'cardiac' | 'trauma';
 
@@ -42,9 +43,28 @@ function matchesFilter(facility: Facility, key: FilterKey): boolean {
 }
 
 export default function NearbyPage() {
+  const [facilities, setFacilities] = useState<Facility[]>(MOCK_FACILITIES);
+  const [isLive, setIsLive] = useState(false);
   const [query, setQuery] = useState('');
   const [activeFilters, setActiveFilters] = useState<FilterKey[]>([]);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    let active = true;
+    api
+      .getFacilities()
+      .then((data) => {
+        if (!active) return;
+        setFacilities(data);
+        setIsLive(true);
+      })
+      .catch(() => {
+        // Keep fallback sample list if backend is unreachable
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const toggleFilter = (key: FilterKey) => {
     setActiveFilters((prev) =>
@@ -66,13 +86,13 @@ export default function NearbyPage() {
 
   const filteredFacilities = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    return MOCK_FACILITIES.filter((facility) => {
+    return facilities.filter((facility) => {
       if (normalizedQuery && !facility.name.toLowerCase().includes(normalizedQuery)) {
         return false;
       }
       return activeFilters.every((filterKey) => matchesFilter(facility, filterKey));
     });
-  }, [query, activeFilters]);
+  }, [facilities, query, activeFilters]);
 
   const hasActiveCriteria = query.trim() !== '' || activeFilters.length > 0;
 
@@ -83,7 +103,9 @@ export default function NearbyPage() {
           Nearby hospitals
         </h1>
         <p className="text-sm text-slate-600">
-          Live-style reference view of staffed beds, blood units, and critical supplies. Sample data.
+          {isLive
+            ? 'Live view of staffed beds, blood units, and critical supplies synced from CareMesh backend.'
+            : 'Reference view of staffed beds, blood units, and critical supplies.'}
         </p>
       </div>
 
@@ -145,7 +167,7 @@ export default function NearbyPage() {
         </div>
 
         <p className="text-xs font-medium text-slate-500 tabular-nums">
-          Showing {filteredFacilities.length} of {MOCK_FACILITIES.length} hospitals
+          Showing {filteredFacilities.length} of {facilities.length} hospitals
         </p>
       </div>
 

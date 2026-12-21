@@ -6,10 +6,14 @@ import { useStore } from '../../../lib/store';
 const DEMO_OTP = '1234';
 
 const SEEDED_FACILITIES = [
-  { id: 'FAC-01', name: 'City Hospital' },
-  { id: 'FAC-02', name: 'Metro Care' },
-  { id: 'FAC-03', name: 'AIIMS Trauma' },
-  { id: 'FAC-04', name: 'Apollo Clinic' },
+  { id: 'fac-001', name: 'St. Martha’s Medical Centre' },
+  { id: 'fac-002', name: 'Victoria Government Hospital' },
+  { id: 'fac-003', name: 'Manipal Hospital, Old Airport Road' },
+  { id: 'fac-004', name: 'Bowring & Lady Curzon Hospital' },
+  { id: 'fac-005', name: 'Fortis Hospital, Cunningham Road' },
+  { id: 'fac-006', name: 'Sanjay Gandhi Trauma & Ortho Centre' },
+  { id: 'fac-007', name: 'Sakra World Hospital' },
+  { id: 'fac-008', name: 'Narayana Multispeciality Hospital' },
 ] as const;
 
 interface FieldErrors {

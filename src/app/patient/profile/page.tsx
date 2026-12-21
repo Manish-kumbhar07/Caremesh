@@ -10,10 +10,12 @@ import {
 import {
   BLOOD_GROUPS,
   CHRONIC_CONDITIONS,
+  calculateProfileCompleteness,
   loadStoredUser,
   useStore,
   type HealthProfile,
 } from '../../../lib/store';
+import { api } from '../../../lib/api';
 
 const BLOOD_GROUP_OPTIONS = [...BLOOD_GROUPS, 'Not sure'] as const;
 
@@ -61,34 +63,7 @@ function loadGlobalProfile(): HealthProfile | null {
 }
 
 function computeCompleteness(profile: HealthProfile): number {
-  let completed = 0;
-  const trimmedAge = profile.age.trim();
-  const ageNum = Number(trimmedAge);
-  if (trimmedAge !== '' && Number.isFinite(ageNum) && ageNum >= 0 && ageNum <= 120) {
-    completed += 1;
-  }
-  if (profile.bloodGroup.trim() !== '') {
-    completed += 1;
-  }
-  if (profile.allergies.trim() !== '') {
-    completed += 1;
-  }
-  if (profile.medications.trim() !== '') {
-    completed += 1;
-  }
-  if (Array.isArray(profile.chronicConditions) && profile.chronicConditions.length > 0) {
-    completed += 1;
-  }
-  if (profile.emergencyContactName.trim() !== '') {
-    completed += 1;
-  }
-  if (/^\d{10}$/.test(profile.emergencyContactPhone.replace(/\D/g, ''))) {
-    completed += 1;
-  }
-  if (profile.consent === true) {
-    completed += 1;
-  }
-  return Math.round((completed / 8) * 100);
+  return calculateProfileCompleteness(profile);
 }
 
 export default function ProfilePage() {
@@ -192,6 +167,11 @@ export default function ProfilePage() {
       window.localStorage.setItem('caremesh_profile', JSON.stringify(normalized));
     } catch {
       // Ignore storage errors
+    }
+    if (activeUser && !activeUser.isGuest && activeUser.phone) {
+      void api.saveProfile(activeUser.phone, normalized).catch(() => {
+        // Offline-first: localStorage already updated
+      });
     }
 
     setSavedProfile(normalized);

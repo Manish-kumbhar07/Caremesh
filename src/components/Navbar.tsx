@@ -13,6 +13,7 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   patient: [
     { label: 'Home', href: '/patient' },
     { label: 'Nearby', href: '/patient/nearby' },
+    { label: 'SMS Sim', href: '/sms' },
     { label: 'Emergency SOS', href: '/patient/sos', isEmergency: true },
     { label: 'Health Guide', href: '/patient/guide' },
     { label: 'Profile', href: '/patient/profile' },
@@ -21,11 +22,13 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { label: 'Incoming SOS', href: '/hospital' },
     { label: 'Capacity', href: '/hospital/capacity' },
     { label: 'Supply Requests', href: '/hospital/supplies' },
+    { label: 'SMS Sim', href: '/sms' },
     { label: 'Profile', href: '/hospital/profile' },
   ],
   coordinator: [
     { label: 'Live Map', href: '/coordinator' },
     { label: 'Supply Allocation', href: '/coordinator/allocation' },
+    { label: 'SMS Sim', href: '/sms' },
     { label: 'Export', href: '/coordinator/export' },
   ],
 };

@@ -11,10 +11,11 @@ import {
   Send,
 } from 'lucide-react';
 import { useStore } from '../../../lib/store';
-import { sosRequest } from '../../../lib/mockSos';
+import { api } from '../../../lib/api';
 import {
   AMBULANCE_STATUS_LABELS,
   findPatientCase,
+  upsertStoredCase,
   type AmbulanceStatus,
 } from '../../../lib/cases';
 import type { CaseStatus, FacilityMatch, SosResponse } from '../../../lib/types';
@@ -113,10 +114,62 @@ export default function SosPage() {
     [],
   );
 
-  // Check localStorage caremesh_cases once on page load
-  useEffect(() => {
-    syncFromStoredCases();
+  const syncCaseFromServer = useCallback(async (targetCaseId?: string | null) => {
+    const fallbackId = targetCaseId ?? findPatientCase()?.caseId;
+    if (!fallbackId) return;
+    try {
+      const serverCase = await api.getCase(fallbackId);
+      setResponse({
+        caseId: serverCase.caseId,
+        triage: serverCase.triage,
+        matches: serverCase.matches,
+      });
+      if (serverCase.selectedFacilityId) {
+        const chosen = serverCase.matches.find((m) => m.facilityId === serverCase.selectedFacilityId);
+        if (chosen) setSelectedFacility(chosen);
+      }
+      if (serverCase.handoff) {
+        setToken(serverCase.handoff.token);
+        setAmbulanceNumber(serverCase.handoff.ambulanceNumber);
+        setAmbulanceEta(serverCase.handoff.etaMinutes);
+        setAmbulanceStatus(serverCase.handoff.ambulanceStatus);
+        upsertStoredCase({
+          caseId: serverCase.caseId,
+          hospitalName: serverCase.handoff.hospitalName,
+          caseStatus: serverCase.status === 'RECEIVED' ? 'received' : 'accepted',
+          token: serverCase.handoff.token,
+          ambulanceNumber: serverCase.handoff.ambulanceNumber,
+          etaMinutes: serverCase.handoff.etaMinutes,
+          ambulanceStatus: serverCase.handoff.ambulanceStatus,
+          updatedAt: new Date(serverCase.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        });
+      }
+      if (serverCase.status !== 'REJECTED') {
+        setCaseStatus(serverCase.status);
+      }
+    } catch {
+      // Fallback gracefully to localStorage record if server unavailable
+      syncFromStoredCases(fallbackId);
+    }
   }, [syncFromStoredCases]);
+
+  // Check stored case once on page load and hydrate from backend
+  useEffect(() => {
+    const stored = findPatientCase();
+    if (stored?.caseId) {
+      syncFromStoredCases(stored.caseId);
+      void syncCaseFromServer(stored.caseId);
+    }
+  }, [syncFromStoredCases, syncCaseFromServer]);
+
+  // Live poll while a case is awaiting hospital acceptance or handoff completion
+  useEffect(() => {
+    if (!response?.caseId || caseStatus === 'RECEIVED') return;
+    const interval = window.setInterval(() => {
+      void syncCaseFromServer(response.caseId);
+    }, 3000);
+    return () => window.clearInterval(interval);
+  }, [response?.caseId, caseStatus, syncCaseFromServer]);
 
   const speechSupported =
     typeof window !== 'undefined' &&
@@ -247,9 +300,33 @@ export default function SosPage() {
     const effectiveLocation = locationText.trim() || 'Current location';
 
     try {
-      const result = await sosRequest(details.trim(), profile, effectiveLocation);
-      setResponse(result);
+      const result = await api.createSos({
+        text: details.trim(),
+        profile,
+        location: effectiveLocation,
+        channel: inputTab === 'speak' ? 'voice' : 'app',
+        patientName: senderName,
+        patientPhone: user && !user.isGuest ? user.phone : '',
+      });
+      setResponse({
+        caseId: result.caseId,
+        triage: result.triage,
+        matches: result.matches,
+      });
       setCaseStatus('MATCHED');
+      try {
+        window.localStorage.setItem(
+          'caremesh_last_case',
+          JSON.stringify({
+            caseId: result.caseId,
+            hospital: result.matches.find((m) => !m.skipped)?.name || 'Pending facility',
+            status: 'Matched',
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          }),
+        );
+      } catch {
+        // Ignore storage errors
+      }
       window.setTimeout(() => {
         resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 60);
@@ -261,62 +338,35 @@ export default function SosPage() {
     }
   };
 
-  const handleSelectFacility = (facility: FacilityMatch) => {
-    if (facility.skipped || selectedFacility) return;
-
-    const etaEstimate = Math.max(5, Math.min(20, Math.round(facility.distanceKm * 4 + 1)));
-    const assignedToken = 'HND-4821';
-    const storedMatch = findPatientCase(response?.caseId);
+  const handleSelectFacility = async (facility: FacilityMatch) => {
+    if (facility.skipped || selectedFacility || !response?.caseId) return;
 
     setSelectedFacility(facility);
-    setCaseStatus('ACCEPTED');
-    setToken(storedMatch?.token || assignedToken);
-    setAmbulanceNumber(storedMatch?.ambulanceNumber || 'Ambulance 108');
-    setAmbulanceEta(typeof storedMatch?.etaMinutes === 'number' ? storedMatch.etaMinutes : etaEstimate);
-    setAmbulanceStatus(storedMatch?.ambulanceStatus || 'dispatched');
-
+    setError('');
     try {
-      window.localStorage.setItem(
-        'caremesh_last_case',
-        JSON.stringify({
-          caseId: response?.caseId,
-          hospital: facility.name,
-          status: storedMatch?.caseStatus === 'received' ? 'Received' : 'Accepted',
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        }),
-      );
-    } catch {
-      // Ignore storage errors
-    }
-
-    if (receiveTimerRef.current !== null) {
-      window.clearTimeout(receiveTimerRef.current);
-    }
-
-    receiveTimerRef.current = window.setTimeout(() => {
-      const latest = findPatientCase(response?.caseId);
-      setToken(latest?.token || assignedToken);
-      setCaseStatus('RECEIVED');
-      setAmbulanceStatus(latest?.ambulanceStatus || 'arrived');
+      await api.selectFacility(response.caseId, facility.facilityId);
+      setCaseStatus('MATCHED');
       try {
         window.localStorage.setItem(
           'caremesh_last_case',
           JSON.stringify({
-            caseId: response?.caseId,
+            caseId: response.caseId,
             hospital: facility.name,
-            status: 'Received',
+            status: 'Waiting for hospital acceptance',
             time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           }),
         );
       } catch {
         // Ignore storage errors
       }
-      receiveTimerRef.current = null;
-    }, 1200);
+    } catch {
+      setError("Couldn't notify the selected hospital. Please try again.");
+      setSelectedFacility(null);
+    }
   };
 
   const handleRefreshStatus = () => {
-    syncFromStoredCases(response?.caseId);
+    void syncCaseFromServer(response?.caseId);
     setLastRefreshed(
       new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
     );
@@ -601,6 +651,30 @@ export default function SosPage() {
           )}
 
           <CaseTimeline status={caseStatus} token={token} />
+
+          {selectedFacility && caseStatus === 'MATCHED' && (
+            <section
+              role="status"
+              className="flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-5 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div>
+                <p className="font-display text-base font-bold text-amber-950">
+                  Sent to {selectedFacility.name} — waiting for hospital acceptance
+                </p>
+                <p className="mt-1 text-xs text-amber-900">
+                  Case <span className="font-mono font-semibold">{response.caseId}</span> is live on the hospital dashboard. Auto-refreshing every 3s.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleRefreshStatus}
+                className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Check now
+              </button>
+            </section>
+          )}
 
           {(caseStatus === 'ACCEPTED' || caseStatus === 'RECEIVED') && token && (
             <section

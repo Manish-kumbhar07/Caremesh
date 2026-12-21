@@ -1,13 +1,14 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Ambulance, Check, Minus, Plus, X } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import {
   AMBULANCE_STATUS_LABELS,
-  seedMockCasesIfEmpty,
   upsertStoredCase,
   type AmbulanceStatus,
   type StoredCaseStatus,
 } from '../../lib/cases';
+import { api, type ApiCase, type ApiFacility, type SupplyKey } from '../../lib/api';
+import { useStore } from '../../lib/store';
 import type { TriageLevel } from '../../lib/types';
 
 type HospitalTab = 'incoming' | 'capacity';
@@ -15,8 +16,9 @@ type CaseState = 'incoming' | 'active' | 'rejected';
 
 interface IncomingCase {
   id: string;
+  channel: 'app' | 'sms' | 'voice';
   patientName: string;
-  age: number;
+  age: number | null;
   bloodGroup: string;
   allergies: string;
   chronicConditions: string[];
@@ -45,225 +47,72 @@ interface BedState {
 }
 
 interface SupplyItem {
-  id: string;
+  id: SupplyKey;
   name: string;
   stock: number;
   threshold: number;
   freshness: string;
 }
 
-interface FacilitySeed {
-  id: string;
-  name: string;
-  cases: IncomingCase[];
-  beds: BedState;
-  supplies: SupplyItem[];
+function formatFreshness(minutesAgo: number): string {
+  return minutesAgo === 0 ? 'updated just now' : `updated ${minutesAgo} min ago`;
 }
 
-const FACILITY_SEEDS: FacilitySeed[] = [
-  {
-    id: 'city-hospital',
-    name: 'City Hospital',
-    cases: [
-      {
-        id: 'CASE-1042',
-        patientName: 'Rajesh Nair',
-        age: 65,
-        bloodGroup: 'O+',
-        allergies: 'Penicillin',
-        chronicConditions: ['Hypertension', 'Diabetes'],
-        triageLevel: 'RED',
-        triageScore: 92,
-        reasons: ['Low oxygen (88%)', 'Age 65', 'Chest pain'],
-        distanceKm: 2.1,
-        location: 'MG Road Metro Station, Bengaluru',
-        etaMinutes: 9,
-        state: 'incoming',
-      },
-      {
-        id: 'CASE-1043',
-        patientName: 'Meera Kulkarni',
-        age: 41,
-        bloodGroup: 'B+',
-        allergies: 'None reported',
-        chronicConditions: ['Asthma'],
-        triageLevel: 'AMBER',
-        triageScore: 68,
-        reasons: ['Moderate wheezing', 'Persistent cough'],
-        distanceKm: 3.4,
-        location: 'Indiranagar 100 Feet Road, Bengaluru',
-        etaMinutes: 14,
-        state: 'incoming',
-      },
-      {
-        id: 'CASE-1044',
-        patientName: 'Arjun Verma',
-        age: 28,
-        bloodGroup: 'A+',
-        allergies: 'Peanuts',
-        chronicConditions: ['None'],
-        triageLevel: 'GREEN',
-        triageScore: 34,
-        reasons: ['Minor ankle sprain', 'Stable vitals'],
-        distanceKm: 1.8,
-        location: 'Cubbon Park East Gate, Bengaluru',
-        etaMinutes: 11,
-        state: 'incoming',
-      },
-      {
-        id: 'CASE-1039',
-        patientName: 'Deepa Krishnan',
-        age: 54,
-        bloodGroup: 'A+',
-        allergies: 'None reported',
-        chronicConditions: ['Hypertension'],
-        triageLevel: 'AMBER',
-        triageScore: 74,
-        reasons: ['Dizziness', 'Elevated blood pressure'],
-        distanceKm: 2.7,
-        location: 'Brigade Road Junction, Bengaluru',
-        etaMinutes: 8,
-        state: 'active',
-        token: 'HND-4821',
-        ambulanceNumber: 'Ambulance 108',
-        ambulanceStatus: 'dispatched',
-        caseStatus: 'accepted',
-      },
-    ],
-    beds: {
-      total: { count: 120, freshness: 'updated 1 min ago' },
-      occupied: { count: 96, freshness: 'updated 1 min ago' },
-      staffed: { count: 14, freshness: 'updated 1 min ago' },
-    },
-    supplies: [
-      { id: 'oxygen', name: 'Oxygen cylinders', stock: 32, threshold: 25, freshness: 'updated 1 min ago' },
-      { id: 'ventilators', name: 'Ventilators', stock: 8, threshold: 10, freshness: 'updated 1 min ago' },
-      { id: 'ppe', name: 'PPE kits', stock: 240, threshold: 150, freshness: 'updated 1 min ago' },
-    ],
-  },
-  {
-    id: 'st-marthas',
-    name: 'St. Martha’s Medical Centre',
-    cases: [
-      {
-        id: 'CASE-2011',
-        patientName: 'Kavitha Rao',
-        age: 58,
-        bloodGroup: 'AB+',
-        allergies: 'Sulfa drugs',
-        chronicConditions: ['Heart disease'],
-        triageLevel: 'RED',
-        triageScore: 89,
-        reasons: ['Shortness of breath', 'History of cardiac disease'],
-        distanceKm: 1.9,
-        location: 'KR Market Circle, Bengaluru',
-        etaMinutes: 7,
-        state: 'incoming',
-      },
-      {
-        id: 'CASE-2012',
-        patientName: 'Vikram Shetty',
-        age: 35,
-        bloodGroup: 'O-',
-        allergies: 'None reported',
-        chronicConditions: ['Epilepsy'],
-        triageLevel: 'AMBER',
-        triageScore: 71,
-        reasons: ['Post-seizure observation', 'Drowsiness'],
-        distanceKm: 4.2,
-        location: 'Basavanagudi DVG Road, Bengaluru',
-        etaMinutes: 16,
-        state: 'incoming',
-      },
-      {
-        id: 'CASE-2013',
-        patientName: 'Neha Sharma',
-        age: 24,
-        bloodGroup: 'A+',
-        allergies: 'None reported',
-        chronicConditions: ['None'],
-        triageLevel: 'GREEN',
-        triageScore: 28,
-        reasons: ['Mild fever', 'Needs evaluation'],
-        distanceKm: 2.6,
-        location: 'Richmond Town, Bengaluru',
-        etaMinutes: 12,
-        state: 'incoming',
-      },
-    ],
-    beds: {
-      total: { count: 210, freshness: 'updated 1 min ago' },
-      occupied: { count: 174, freshness: 'updated 1 min ago' },
-      staffed: { count: 22, freshness: 'updated 1 min ago' },
-    },
-    supplies: [
-      { id: 'oxygen', name: 'Oxygen cylinders', stock: 18, threshold: 25, freshness: 'updated 1 min ago' },
-      { id: 'ventilators', name: 'Ventilators', stock: 14, threshold: 10, freshness: 'updated 1 min ago' },
-      { id: 'ppe', name: 'PPE kits', stock: 310, threshold: 200, freshness: 'updated 1 min ago' },
-    ],
-  },
-  {
-    id: 'aiims-trauma',
-    name: 'AIIMS Trauma',
-    cases: [
-      {
-        id: 'CASE-3081',
-        patientName: 'Suresh Iyer',
-        age: 52,
-        bloodGroup: 'B+',
-        allergies: 'Aspirin',
-        chronicConditions: ['Kidney disease'],
-        triageLevel: 'RED',
-        triageScore: 95,
-        reasons: ['Road accident', 'Heavy bleeding reported'],
-        distanceKm: 5.8,
-        location: 'Silk Board Junction, Bengaluru',
-        etaMinutes: 18,
-        state: 'incoming',
-      },
-      {
-        id: 'CASE-3082',
-        patientName: 'Ananya Menon',
-        age: 31,
-        bloodGroup: 'O+',
-        allergies: 'Latex',
-        chronicConditions: ['None'],
-        triageLevel: 'AMBER',
-        triageScore: 63,
-        reasons: ['Fractured forearm', 'Moderate pain'],
-        distanceKm: 3.1,
-        location: 'Jayanagar 4th Block, Bengaluru',
-        etaMinutes: 13,
-        state: 'incoming',
-      },
-      {
-        id: 'CASE-3083',
-        patientName: 'Rohan Das',
-        age: 46,
-        bloodGroup: 'A-',
-        allergies: 'None reported',
-        chronicConditions: ['Hypertension'],
-        triageLevel: 'GREEN',
-        triageScore: 40,
-        reasons: ['Elevated blood pressure check', 'No chest pain'],
-        distanceKm: 2.9,
-        location: 'BTM 2nd Stage, Bengaluru',
-        etaMinutes: 10,
-        state: 'incoming',
-      },
-    ],
-    beds: {
-      total: { count: 180, freshness: 'updated 1 min ago' },
-      occupied: { count: 152, freshness: 'updated 1 min ago' },
-      staffed: { count: 19, freshness: 'updated 1 min ago' },
-    },
-    supplies: [
-      { id: 'oxygen', name: 'Oxygen cylinders', stock: 54, threshold: 30, freshness: 'updated 1 min ago' },
-      { id: 'ventilators', name: 'Ventilators', stock: 12, threshold: 10, freshness: 'updated 1 min ago' },
-      { id: 'ppe', name: 'PPE kits', stock: 120, threshold: 180, freshness: 'updated 1 min ago' },
-    ],
-  },
-];
+function mapApiCase(c: ApiCase, facilityId: string): IncomingCase {
+  const match = c.matches.find((m) => m.facilityId === facilityId);
+  const dist = match?.distanceKm ?? 2.5;
+  const isRejectedHere = c.rejectedFacilityIds.includes(facilityId) || c.status === 'REJECTED';
+  const isAcceptedHere = (c.status === 'ACCEPTED' || c.status === 'RECEIVED') && c.handoff?.facilityId === facilityId;
+  const state: CaseState = isAcceptedHere ? 'active' : isRejectedHere ? 'rejected' : 'incoming';
+
+  return {
+    id: c.caseId,
+    channel: c.channel,
+    patientName: c.patientName,
+    age: c.age,
+    bloodGroup: c.bloodGroup || 'Unknown',
+    allergies: c.allergies || 'None reported',
+    chronicConditions: c.chronicConditions.length > 0 ? c.chronicConditions : ['None'],
+    triageLevel: c.triage.level,
+    triageScore: c.triage.score,
+    reasons: c.triage.reasons,
+    distanceKm: dist,
+    location: c.locationText,
+    etaMinutes: c.handoff?.etaMinutes ?? Math.max(5, Math.min(25, Math.round(dist * 3.2 + 2))),
+    state,
+    token: c.handoff?.token,
+    ambulanceNumber: c.handoff?.ambulanceNumber,
+    ambulanceStatus: c.handoff?.ambulanceStatus,
+    caseStatus: c.status === 'RECEIVED' ? 'received' : c.status === 'ACCEPTED' ? 'accepted' : undefined,
+  };
+}
+
+function mapBeds(f: ApiFacility): BedState {
+  const freshness = formatFreshness(f.updatedMinutesAgo);
+  return {
+    total: { count: f.beds.total, freshness },
+    occupied: { count: f.beds.occupied, freshness },
+    staffed: { count: f.beds.staffed, freshness },
+  };
+}
+
+function mapSupplies(f: ApiFacility): SupplyItem[] {
+  const freshness = formatFreshness(f.updatedMinutesAgo);
+  if (f.supplyItems && f.supplyItems.length > 0) {
+    return f.supplyItems.map((s) => ({
+      id: s.key,
+      name: s.name,
+      stock: s.stock,
+      threshold: s.threshold,
+      freshness,
+    }));
+  }
+  return [
+    { id: 'oxygenCylinders', name: 'Oxygen cylinders', stock: f.supplies.oxygenCylinders, threshold: 25, freshness },
+    { id: 'ventilators', name: 'Ventilators', stock: f.supplies.ventilators, threshold: 10, freshness },
+    { id: 'ppeKits', name: 'PPE kits', stock: f.supplies.ppeKits, threshold: 180, freshness },
+  ];
+}
 
 const TRIAGE_BADGE_CLASSES: Record<TriageLevel, string> = {
   RED: 'bg-red-50 text-red-800 border-red-300',
@@ -271,37 +120,28 @@ const TRIAGE_BADGE_CLASSES: Record<TriageLevel, string> = {
   GREEN: 'bg-emerald-50 text-emerald-800 border-emerald-300',
 };
 
-function generateToken(index: number): string {
-  const tokens = ['HND-4821', 'HND-5190', 'HND-6347', 'HND-7204'];
-  return tokens[index % tokens.length];
-}
-
-function cloneSeed(seed: FacilitySeed) {
-  return {
-    cases: seed.cases.map((c) => ({ ...c, chronicConditions: [...c.chronicConditions], reasons: [...c.reasons] })),
-    beds: {
-      total: { ...seed.beds.total },
-      occupied: { ...seed.beds.occupied },
-      staffed: { ...seed.beds.staffed },
-    },
-    supplies: seed.supplies.map((s) => ({ ...s })),
-  };
-}
-
 interface HospitalPageProps {
   title?: string;
   initialTab?: HospitalTab;
 }
 
 export default function HospitalPage({ initialTab = 'incoming' }: HospitalPageProps) {
-  const [selectedFacilityId, setSelectedFacilityId] = useState(FACILITY_SEEDS[0].id);
-  const currentSeed = FACILITY_SEEDS.find((f) => f.id === selectedFacilityId) || FACILITY_SEEDS[0];
+  const { user } = useStore();
+  const [facilities, setFacilities] = useState<ApiFacility[]>([]);
+  const [selectedFacilityId, setSelectedFacilityId] = useState<string>(
+    user?.facilityId && user.facilityId.startsWith('fac-') ? user.facilityId : 'fac-001',
+  );
+  const currentFacility = facilities.find((f) => f.facilityId === selectedFacilityId) ?? facilities[0];
 
   const [activeTab, setActiveTab] = useState<HospitalTab>(initialTab);
-  const [cases, setCases] = useState<IncomingCase[]>(() => cloneSeed(FACILITY_SEEDS[0]).cases);
-  const [beds, setBeds] = useState<BedState>(() => cloneSeed(FACILITY_SEEDS[0]).beds);
-  const [supplies, setSupplies] = useState<SupplyItem[]>(() => cloneSeed(FACILITY_SEEDS[0]).supplies);
-  const [tokenCounter, setTokenCounter] = useState(0);
+  const [cases, setCases] = useState<IncomingCase[]>([]);
+  const [beds, setBeds] = useState<BedState>({
+    total: { count: 0, freshness: 'loading…' },
+    occupied: { count: 0, freshness: 'loading…' },
+    staffed: { count: 0, freshness: 'loading…' },
+  });
+  const [supplies, setSupplies] = useState<SupplyItem[]>([]);
+  const [loadError, setLoadError] = useState('');
 
   const [modalSupply, setModalSupply] = useState<SupplyItem | null>(null);
   const [requestQty, setRequestQty] = useState('10');
@@ -314,116 +154,117 @@ export default function HospitalPage({ initialTab = 'incoming' }: HospitalPagePr
   }, [initialTab]);
 
   useEffect(() => {
-    seedMockCasesIfEmpty();
-  }, []);
-
-  useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(''), 4500);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  const loadFacilityData = useCallback(async (facilityId: string) => {
+    try {
+      const [allFacilities, detail] = await Promise.all([
+        api.getFacilities(),
+        api.getFacilityDetail(facilityId),
+      ]);
+      setFacilities(allFacilities);
+      setBeds(mapBeds(detail.facility));
+      setSupplies(mapSupplies(detail.facility));
+      setCases(detail.cases.map((c) => mapApiCase(c, facilityId)));
+      setLoadError('');
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Unable to reach CareMesh API.');
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadFacilityData(selectedFacilityId);
+    const interval = window.setInterval(() => {
+      void loadFacilityData(selectedFacilityId);
+    }, 4000);
+    return () => window.clearInterval(interval);
+  }, [selectedFacilityId, loadFacilityData]);
+
   const handleFacilitySwitch = (facilityId: string) => {
-    const nextSeed = FACILITY_SEEDS.find((f) => f.id === facilityId);
-    if (!nextSeed) return;
-    const fresh = cloneSeed(nextSeed);
-    setSelectedFacilityId(nextSeed.id);
-    setCases(fresh.cases);
-    setBeds(fresh.beds);
-    setSupplies(fresh.supplies);
-    setTokenCounter(0);
+    setSelectedFacilityId(facilityId);
     setModalSupply(null);
     setToast('');
   };
 
-  const handleAcceptCase = (caseId: string) => {
-    const token = generateToken(tokenCounter + 1);
-    const target = cases.find((item) => item.id === caseId);
-    setTokenCounter((prev) => prev + 1);
-    setCases((prev) =>
-      prev.map((item) =>
-        item.id === caseId
-          ? {
-              ...item,
-              state: 'active',
-              token,
-              ambulanceNumber: item.ambulanceNumber || 'Ambulance 108',
-              ambulanceStatus: 'dispatched',
-              caseStatus: 'accepted',
-            }
-          : item,
-      ),
-    );
-    upsertStoredCase({
-      caseId,
-      hospitalName: currentSeed.name,
-      caseStatus: 'accepted',
-      token,
-      ambulanceNumber: target?.ambulanceNumber || 'Ambulance 108',
-      etaMinutes: target?.etaMinutes ?? 9,
-      ambulanceStatus: 'dispatched',
-      updatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    });
-    setToast(`Case ${caseId} accepted · Ambulance 108 dispatched (${token})`);
+  const handleAcceptCase = async (caseId: string) => {
+    try {
+      const result = await api.acceptCase(caseId, selectedFacilityId);
+      setBeds(mapBeds(result.facility));
+      setSupplies(mapSupplies(result.facility));
+      upsertStoredCase({
+        caseId,
+        hospitalName: result.handoff.hospitalName,
+        caseStatus: 'accepted',
+        token: result.handoff.token,
+        ambulanceNumber: result.handoff.ambulanceNumber,
+        etaMinutes: result.handoff.etaMinutes,
+        ambulanceStatus: result.handoff.ambulanceStatus,
+        updatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      });
+      await loadFacilityData(selectedFacilityId);
+      setToast(`Case ${caseId} accepted · ${result.handoff.ambulanceNumber} dispatched (${result.handoff.token})`);
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Failed to accept case');
+    }
   };
 
-  const handleUpdateAmbulanceStatus = (caseId: string, nextStatus: AmbulanceStatus) => {
-    const target = cases.find((item) => item.id === caseId);
-    const nextCaseStatus: StoredCaseStatus = nextStatus === 'arrived' ? 'received' : 'accepted';
-    setCases((prev) =>
-      prev.map((item) =>
-        item.id === caseId
-          ? { ...item, ambulanceStatus: nextStatus, caseStatus: nextCaseStatus }
-          : item,
-      ),
-    );
-    upsertStoredCase({
-      caseId,
-      hospitalName: currentSeed.name,
-      caseStatus: nextCaseStatus,
-      token: target?.token || 'HND-4821',
-      ambulanceNumber: target?.ambulanceNumber || 'Ambulance 108',
-      etaMinutes: target?.etaMinutes ?? 9,
-      ambulanceStatus: nextStatus,
-      updatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    });
-    setToast(
-      nextStatus === 'arrived'
-        ? `Case ${caseId} marked received at hospital`
-        : `Case ${caseId} updated: ${AMBULANCE_STATUS_LABELS[nextStatus]}`,
-    );
+  const handleUpdateAmbulanceStatus = async (caseId: string, nextStatus: AmbulanceStatus) => {
+    try {
+      const result = await api.updateAmbulanceStatus(caseId, nextStatus);
+      upsertStoredCase({
+        caseId,
+        hospitalName: result.handoff.hospitalName,
+        caseStatus: nextStatus === 'arrived' ? 'received' : 'accepted',
+        token: result.handoff.token,
+        ambulanceNumber: result.handoff.ambulanceNumber,
+        etaMinutes: result.handoff.etaMinutes,
+        ambulanceStatus: result.handoff.ambulanceStatus,
+        updatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      });
+      await loadFacilityData(selectedFacilityId);
+      setToast(
+        nextStatus === 'arrived'
+          ? `Case ${caseId} marked received at hospital`
+          : `Case ${caseId} updated: ${AMBULANCE_STATUS_LABELS[nextStatus]}`,
+      );
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Failed to update status');
+    }
   };
 
-  const handleRejectCase = (caseId: string) => {
-    setCases((prev) =>
-      prev.map((item) =>
-        item.id === caseId ? { ...item, state: 'rejected' } : item,
-      ),
-    );
+  const handleRejectCase = async (caseId: string) => {
+    try {
+      const result = await api.rejectCase(caseId, selectedFacilityId);
+      await loadFacilityData(selectedFacilityId);
+      setToast(
+        result.reroutedTo
+          ? `Case ${caseId} declined · auto-rerouted to ${result.reroutedTo}`
+          : `Case ${caseId} declined · escalated to coordinator`,
+      );
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Failed to decline case');
+    }
   };
 
-  const adjustBed = (key: keyof BedState, delta: number) => {
-    setBeds((prev) => ({
-      ...prev,
-      [key]: {
-        count: Math.max(0, prev[key].count + delta),
-        freshness: 'updated just now',
-      },
-    }));
+  const adjustBed = async (key: keyof BedState, delta: number) => {
+    try {
+      const updated = await api.updateBedDelta(selectedFacilityId, key, delta);
+      setBeds(mapBeds(updated));
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Failed to update beds');
+    }
   };
 
-  const adjustSupply = (supplyId: string, delta: number) => {
-    setSupplies((prev) =>
-      prev.map((item) =>
-        item.id === supplyId
-          ? {
-              ...item,
-              stock: Math.max(0, item.stock + delta),
-              freshness: 'updated just now',
-            }
-          : item,
-      ),
-    );
+  const adjustSupply = async (supplyId: SupplyKey, delta: number) => {
+    try {
+      const updated = await api.updateSupplyDelta(selectedFacilityId, supplyId, delta);
+      setSupplies(mapSupplies(updated));
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Failed to update stock');
+    }
   };
 
   const openRequestModal = (item: SupplyItem) => {
@@ -433,7 +274,7 @@ export default function HospitalPage({ initialTab = 'incoming' }: HospitalPagePr
     setRequestError('');
   };
 
-  const handleRequestSubmit = (event: FormEvent) => {
+  const handleRequestSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!modalSupply) return;
 
@@ -443,14 +284,19 @@ export default function HospitalPage({ initialTab = 'incoming' }: HospitalPagePr
       return;
     }
 
-    const updatedId = modalSupply.id;
-    setSupplies((prev) =>
-      prev.map((item) =>
-        item.id === updatedId ? { ...item, freshness: 'updated just now' } : item,
-      ),
-    );
-    setModalSupply(null);
-    setToast('Request sent to coordinator');
+    try {
+      await api.createSupplyRequest({
+        facilityId: selectedFacilityId,
+        supplyKey: modalSupply.id,
+        quantity: qty,
+        urgency: requestUrgency,
+        notes: `${requestUrgency} priority request from ${currentFacility?.name ?? selectedFacilityId}`,
+      });
+      setModalSupply(null);
+      setToast('Request sent to coordinator queue');
+    } catch (err) {
+      setRequestError(err instanceof Error ? err.message : 'Failed to send request');
+    }
   };
 
   const incomingCases = cases.filter((c) => c.state === 'incoming');
@@ -462,11 +308,17 @@ export default function HospitalPage({ initialTab = 'incoming' }: HospitalPagePr
       <Navbar role="hospital" />
 
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+        {loadError && (
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+            {loadError}
+          </div>
+        )}
+
         <div className="flex flex-col gap-4 rounded-lg border border-[#CFC7B8] bg-[#FAF7F2] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs font-medium text-[#6E685C]">Hospital workspace</p>
+            <p className="text-xs font-medium text-[#6E685C]">Hospital workspace · live synced</p>
             <h1 className="mt-0.5 font-serif text-xl font-semibold text-[#252627] sm:text-2xl">
-              Logged in as {currentSeed.name}
+              Logged in as {currentFacility?.name ?? 'Loading facility…'}
             </h1>
           </div>
 
@@ -480,8 +332,8 @@ export default function HospitalPage({ initialTab = 'incoming' }: HospitalPagePr
               onChange={(e) => handleFacilitySwitch(e.target.value)}
               className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
             >
-              {FACILITY_SEEDS.map((facility) => (
-                <option key={facility.id} value={facility.id}>
+              {facilities.map((facility) => (
+                <option key={facility.facilityId} value={facility.facilityId}>
                   {facility.name}
                 </option>
               ))}
@@ -551,6 +403,9 @@ export default function HospitalPage({ initialTab = 'incoming' }: HospitalPagePr
                             <span className="text-xs font-mono text-slate-500 tabular-nums">
                               {item.id}
                             </span>
+                            <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                              {item.channel}
+                            </span>
                           </div>
 
                           <div>
@@ -558,7 +413,7 @@ export default function HospitalPage({ initialTab = 'incoming' }: HospitalPagePr
                               {item.patientName}
                             </h3>
                             <p className="mt-0.5 text-sm text-slate-700 tabular-nums">
-                              Age {item.age} · Blood group <strong>{item.bloodGroup}</strong> · Allergies: {item.allergies}
+                              {item.age !== null ? `Age ${item.age} · ` : ''}Blood group <strong>{item.bloodGroup}</strong> · Allergies: {item.allergies}
                             </p>
                             <p className="mt-0.5 text-sm text-slate-600">
                               Chronic conditions: {item.chronicConditions.join(', ')}
